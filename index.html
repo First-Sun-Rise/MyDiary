@@ -649,13 +649,24 @@
       box-shadow: 0 -2px 6px rgba(15, 23, 42, 0.03);
     }
 
-    .tab-menu-dots {
-      font-size: 0.8rem;
-      padding: 1px 4px;
-      border-radius: 4px;
-      color: var(--text-muted);
+    .tab-pill-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: 2px;
     }
-    .tab-menu-dots:hover {
+
+    .tab-act-btn {
+      font-size: 0.74rem;
+      line-height: 1;
+      padding: 3px 5px;
+      border-radius: 5px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tab-act-btn:hover {
       background: rgba(15, 23, 42, 0.08);
       color: var(--text-main);
     }
@@ -675,6 +686,25 @@
     }
     .btn-new-tab:hover {
       background: #e0e7ff;
+    }
+
+    .btn-remove-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 11px;
+      margin-bottom: 4px;
+      margin-left: auto;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--danger);
+      background: var(--danger-soft);
+      border: 1px solid #fecaca;
+      white-space: nowrap;
+    }
+    .btn-remove-tab:hover {
+      background: #fee2e2;
     }
 
     /* ==========================================================================
@@ -1274,6 +1304,86 @@
       transform: translateY(0);
     }
 
+    /* Mobile Zero-Horizontal-Scroll Entry Cards */
+    .mobile-view-toggle {
+      display: none;
+    }
+
+    .mobile-cards-list {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mobile-entry-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mobile-entry-card.todo-done-card {
+      background: #f8fafc;
+      opacity: 0.85;
+    }
+
+    .mobile-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .mobile-card-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .mobile-card-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mobile-field-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .mobile-field-box.span-full {
+      grid-column: 1 / -1;
+    }
+
+    .mobile-field-label {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+
+    .mobile-field-control {
+      border: 1px solid var(--border-grid);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .mobile-field-control.is-empty-cell {
+      background: #f8fafc;
+    }
+
     /* ==========================================================================
        9. RESPONSIVE ADAPTATIONS (MOBILE & TABLET)
        ========================================================================== */
@@ -1294,17 +1404,40 @@
       #mobile-menu-btn {
         display: inline-flex;
       }
+      #top-header {
+        flex-wrap: wrap;
+        padding: 8px 12px;
+        gap: 8px;
+      }
+      .header-left {
+        flex: 1;
+        min-width: 180px;
+      }
+      .header-right {
+        width: 100%;
+        justify-content: space-between;
+      }
       .search-box-wrap {
-        width: 155px;
+        flex: 1;
+        width: auto;
       }
       #workspace-body {
-        padding: 12px;
+        padding: 10px;
       }
       #mobile-save-bar {
         display: flex;
       }
       .type-cards-grid {
         grid-template-columns: 1fr;
+      }
+      .mobile-view-toggle {
+        display: inline-flex;
+      }
+      body.mobile-card-mode .excel-card {
+        display: none;
+      }
+      body.mobile-card-mode .mobile-cards-list {
+        display: flex;
       }
     }
   </style>
@@ -1682,9 +1815,10 @@
     let newSectionSelectedType = "excel";
     let tempNewSecCols = [];
     let tempEditTemplateCols = [];
+    let mobileTableMode = false;
 
     function uid(prefix = "id") {
-      return prefix + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      return prefix + "_" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
     }
 
     function simpleHash(str) {
@@ -1696,380 +1830,94 @@
       return "pin_" + (h >>> 0).toString(16);
     }
 
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      if (!t) return;
-      t.textContent = msg;
-      t.classList.add("show");
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.remove("show"), 2500);
-    }
-
-    /* Clean In-App Dialog Helpers (Works in all browsers & previews without system popups) */
-    function openAppDialog({ title = "My Diary", message = "", mode = "alert", defaultValue = "", placeholder = "", okText = "OK", danger = false, choices = null }) {
+    /* --- In-App Async Dialog Helper (Replaces blocked alert/confirm/prompt) --- */
+    function openAppDialog({ title = "My Diary", message = "", mode = "alert", defaultValue = "", placeholder = "", okText = "OK", danger = false, choices = [] }) {
       return new Promise((resolve) => {
-        const overlay = document.getElementById("modal-app-dialog");
+        const modal = document.getElementById("modal-app-dialog");
         const titleEl = document.getElementById("app-dialog-title");
         const msgEl = document.getElementById("app-dialog-message");
-        const inpEl = document.getElementById("app-dialog-input");
-        const selEl = document.getElementById("app-dialog-select");
-        const footerEl = document.getElementById("app-dialog-footer");
+        const inputEl = document.getElementById("app-dialog-input");
+        const selectEl = document.getElementById("app-dialog-select");
         const cancelBtn = document.getElementById("app-dialog-cancel-btn");
         const okBtn = document.getElementById("app-dialog-ok-btn");
         const closeX = document.getElementById("app-dialog-close-x");
 
         titleEl.textContent = title;
         msgEl.textContent = message;
-        msgEl.classList.toggle("hidden", !message);
-
-        inpEl.classList.add("hidden");
-        selEl.classList.add("hidden");
-        footerEl.classList.remove("hidden");
-        cancelBtn.classList.toggle("hidden", mode === "alert");
-
-        // Remove any dynamic choice buttons from previous open
-        overlay.querySelectorAll(".dynamic-choice-btn").forEach(b => b.remove());
-
         okBtn.textContent = okText;
         okBtn.className = danger ? "btn btn-danger" : "btn btn-primary";
 
+        inputEl.classList.toggle("hidden", mode !== "prompt");
+        selectEl.classList.toggle("hidden", mode !== "select");
+        cancelBtn.classList.toggle("hidden", mode === "alert");
+
+        if (mode === "prompt") {
+          inputEl.value = defaultValue || "";
+          inputEl.placeholder = placeholder || "";
+        } else if (mode === "select") {
+          selectEl.innerHTML = "";
+          choices.forEach(ch => {
+            const opt = document.createElement("option");
+            opt.value = ch.value;
+            opt.textContent = ch.label;
+            selectEl.appendChild(opt);
+          });
+        }
+
         const cleanup = (result) => {
-          overlay.classList.remove("open");
+          modal.classList.remove("open");
           okBtn.onclick = null;
           cancelBtn.onclick = null;
           closeX.onclick = null;
-          inpEl.onkeydown = null;
-          overlay.querySelectorAll(".dynamic-choice-btn").forEach(b => b.remove());
+          inputEl.onkeydown = null;
           resolve(result);
         };
 
-        if (mode === "choices" && Array.isArray(choices)) {
-          footerEl.classList.add("hidden");
-          const bodyEl = overlay.querySelector(".modal-body");
-          choices.forEach(ch => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = (ch.danger ? "btn btn-danger" : "btn btn-secondary") + " dynamic-choice-btn";
-            btn.style.width = "100%";
-            btn.style.justifyContent = "flex-start";
-            btn.textContent = ch.label;
-            btn.onclick = () => cleanup(ch.value);
-            bodyEl.appendChild(btn);
-          });
-        } else if (mode === "prompt") {
-          inpEl.classList.remove("hidden");
-          inpEl.value = defaultValue || "";
-          inpEl.placeholder = placeholder || "";
-        } else if (mode === "select" && Array.isArray(choices)) {
-          selEl.classList.remove("hidden");
-          selEl.innerHTML = "";
-          choices.forEach(opt => {
-            const o = document.createElement("option");
-            o.value = opt.value;
-            o.textContent = opt.label;
-            selEl.appendChild(o);
-          });
-        }
-
         okBtn.onclick = () => {
-          if (mode === "prompt") cleanup(inpEl.value);
-          else if (mode === "select") cleanup(selEl.value);
+          if (mode === "prompt") cleanup(inputEl.value);
+          else if (mode === "select") cleanup(selectEl.value);
           else cleanup(true);
         };
-        cancelBtn.onclick = () => cleanup(mode === "confirm" ? false : null);
-        closeX.onclick = () => cleanup(mode === "confirm" ? false : null);
-        inpEl.onkeydown = (e) => {
-          if (e.key === "Enter") { e.preventDefault(); okBtn.click(); }
-          if (e.key === "Escape") { e.preventDefault(); cancelBtn.click(); }
+
+        cancelBtn.onclick = () => cleanup(mode === "prompt" || mode === "select" ? null : false);
+        closeX.onclick = () => cleanup(mode === "prompt" || mode === "select" ? null : false);
+
+        inputEl.onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            okBtn.click();
+          } else if (e.key === "Escape") {
+            cancelBtn.click();
+          }
         };
 
-        overlay.classList.add("open");
-        if (mode === "prompt") setTimeout(() => { inpEl.focus(); inpEl.select(); }, 30);
-        else if (mode === "select") setTimeout(() => selEl.focus(), 30);
-        else if (mode !== "choices") setTimeout(() => okBtn.focus(), 30);
+        modal.classList.add("open");
+        if (mode === "prompt") {
+          requestAnimationFrame(() => {
+            inputEl.focus();
+            inputEl.select();
+          });
+        } else if (mode === "select") {
+          requestAnimationFrame(() => selectEl.focus());
+        } else {
+          requestAnimationFrame(() => okBtn.focus());
+        }
       });
     }
 
-    function showAppAlert(message, title = "Notice") {
+    function showAppAlert(message, title = "My Diary") {
       return openAppDialog({ title, message, mode: "alert", okText: "OK" });
     }
 
-    function showAppConfirm(message, title = "Confirm", okText = "Yes", danger = false) {
+    function showAppConfirm(message, title = "Confirm Action", okText = "Confirm", danger = false) {
       return openAppDialog({ title, message, mode: "confirm", okText, danger });
     }
 
-    function showAppPrompt(message, defaultValue = "", title = "Enter Details", placeholder = "") {
+    function showAppPrompt(message, defaultValue = "", title = "Input Required", placeholder = "") {
       return openAppDialog({ title, message, mode: "prompt", defaultValue, placeholder, okText: "Save" });
     }
 
-    function showAppChoices(message, choices, title = "Options") {
-      return openAppDialog({ title, message, mode: "choices", choices });
-    }
-
-    function buildDefaultState() {
-      const yearlyCols = [
-        { id: "y_det", name: "Details", type: "text" },
-        { id: "y_amt", name: "Amount", type: "amount" },
-        { id: "y_dt", name: "Date", type: "date" },
-        { id: "y_mod", name: "Mode of Payment", type: "mode" },
-        { id: "y_com", name: "Comment", type: "text" }
-      ];
-      const yearlyPrefill = [
-        "LIC",
-        "House Tax",
-        "Medical Insurance",
-        "RO AMC",
-        "Scooty Service",
-        "Car Service",
-        "Rice",
-        "Sarso Oil"
-      ];
-
-      const monthlyCols = [
-        { id: "m_exp", name: "Expense Name", type: "text" },
-        { id: "m_amt", name: "Amount", type: "amount" },
-        { id: "m_dt", name: "Date", type: "date" },
-        { id: "m_mod", name: "Mode of Payment", type: "mode" },
-        { id: "m_com", name: "Comment", type: "text" }
-      ];
-      const monthlyPrefill = [
-        "House Rent / EMI",
-        "Electricity Bill",
-        "Groceries & Ration",
-        "Milk & Dairy",
-        "Mobile & Internet",
-        "Fuel / Petrol",
-        "Vegetables & Fruits",
-        "Maid / Help",
-        "Medical / Pharmacy",
-        "Dining & Outing"
-      ];
-
-      const accCols = [
-        { id: "a_dt", name: "Date", type: "date" },
-        { id: "a_diye", name: "Amount Diye", type: "amount" },
-        { id: "a_liye", name: "Amount Liye", type: "amount" },
-        { id: "a_mod", name: "Mode of Payment", type: "mode" },
-        { id: "a_com", name: "Comment", type: "text" }
-      ];
-
-      const passCols = [
-        { id: "p_app", name: "Application", type: "text" },
-        { id: "p_id", name: "ID / Username", type: "text" },
-        { id: "p_pw", name: "Password", type: "password" },
-        { id: "p_com", name: "Comment", type: "text" }
-      ];
-
-      return {
-        pinHash: null,
-        pinSkipped: false,
-        securityQuestion: "",
-        securityAnswerHash: null,
-        activeSectionId: "sec_account_book",
-        sections: [
-          {
-            id: "sec_account_book",
-            name: "Account Book",
-            type: "excel",
-            fixed: true,
-            template: { columns: accCols, prefillFirstCol: [] },
-            activeTabId: "tab_rahul",
-            tabs: [
-              {
-                id: "tab_rahul",
-                name: "Rahul",
-                columns: JSON.parse(JSON.stringify(accCols)),
-                rows: [
-                  { id: uid("row"), cells: { a_dt: "", a_diye: "", a_liye: "", a_mod: "", a_com: "" } }
-                ]
-              }
-            ]
-          },
-          {
-            id: "sec_monthly_exp",
-            name: "Monthly Expense",
-            type: "excel",
-            fixed: true,
-            template: { columns: monthlyCols, prefillFirstCol: monthlyPrefill },
-            activeTabId: "tab_dec_2026",
-            tabs: [
-              {
-                id: "tab_dec_2026",
-                name: "Dec 2026",
-                columns: JSON.parse(JSON.stringify(monthlyCols)),
-                rows: monthlyPrefill.map(item => ({
-                  id: uid("row"),
-                  cells: { m_exp: item, m_amt: "", m_dt: "", m_mod: "", m_com: "" }
-                }))
-              }
-            ]
-          },
-          {
-            id: "sec_yearly_exp",
-            name: "Yearly Expenses",
-            type: "excel",
-            fixed: true,
-            template: { columns: yearlyCols, prefillFirstCol: yearlyPrefill },
-            activeTabId: "tab_year_2026",
-            tabs: [
-              {
-                id: "tab_year_2026",
-                name: "2026",
-                columns: JSON.parse(JSON.stringify(yearlyCols)),
-                rows: yearlyPrefill.map(item => ({
-                  id: uid("row"),
-                  cells: { y_det: item, y_amt: "", y_dt: "", y_mod: "", y_com: "" }
-                }))
-              }
-            ]
-          },
-          {
-            id: "sec_passwords",
-            name: "ID & Passwords",
-            type: "excel",
-            fixed: true,
-            template: { columns: passCols, prefillFirstCol: [] },
-            activeTabId: "tab_personal_ids",
-            tabs: [
-              {
-                id: "tab_personal_ids",
-                name: "Personal Logins",
-                columns: JSON.parse(JSON.stringify(passCols)),
-                rows: [
-                  { id: uid("row"), cells: { p_app: "", p_id: "", p_pw: "", p_com: "" } }
-                ]
-              }
-            ]
-          },
-          {
-            id: "sec_todo",
-            name: "To-Do",
-            type: "todo",
-            fixed: true,
-            activeTabId: "tab_todo_main",
-            tabs: [
-              {
-                id: "tab_todo_main",
-                name: "Tasks",
-                rows: [
-                  { id: uid("row"), done: false, details: "", date: "" }
-                ]
-              }
-            ]
-          },
-          {
-            id: "sec_shayari",
-            name: "Shayari",
-            type: "notepad",
-            fixed: true,
-            fontSize: "md",
-            activeTabId: "tab_shayari_1",
-            tabs: [
-              {
-                id: "tab_shayari_1",
-                name: "Collection 1",
-                content: ""
-              }
-            ]
-          }
-        ]
-      };
-    }
-
-    function migrateState(raw) {
-      if (!raw || !Array.isArray(raw.sections)) return buildDefaultState();
-      const def = buildDefaultState();
-
-      // Ensure fixed Yearly Expenses exists
-      const hasYearly = raw.sections.some(s => s.id === "sec_yearly_exp" || s.name.toLowerCase() === "yearly expenses");
-      if (!hasYearly) {
-        const yearlySec = def.sections.find(s => s.id === "sec_yearly_exp");
-        const mIdx = raw.sections.findIndex(s => s.id === "sec_monthly_exp" || s.name.toLowerCase().includes("monthly"));
-        if (mIdx >= 0) raw.sections.splice(mIdx + 1, 0, yearlySec);
-        else raw.sections.push(yearlySec);
-      }
-
-      // Ensure To-Do section exists
-      const hasTodo = raw.sections.some(s => s.type === "todo" || s.id === "sec_todo");
-      if (!hasTodo) {
-        const todoSec = def.sections.find(s => s.id === "sec_todo");
-        raw.sections.push(todoSec);
-      }
-
-      // Mark all built-in sections as fixed so they cannot be deleted
-      const builtInIds = ["sec_account_book", "sec_monthly_exp", "sec_yearly_exp", "sec_passwords", "sec_todo", "sec_shayari"];
-      raw.sections.forEach(s => {
-        if (builtInIds.includes(s.id)) {
-          s.fixed = true;
-        }
-      });
-
-      if (!raw.activeSectionId && raw.sections.length > 0) {
-        raw.activeSectionId = raw.sections[0].id;
-      }
-      return raw;
-    }
-
-    function loadStateFromStorage() {
-      try {
-        let rawStr = localStorage.getItem(STORAGE_KEY);
-        if (!rawStr) {
-          for (const k of LEGACY_KEYS) {
-            const legacy = localStorage.getItem(k);
-            if (legacy) {
-              rawStr = legacy;
-              break;
-            }
-          }
-        }
-        if (!rawStr) return buildDefaultState();
-        return migrateState(JSON.parse(rawStr));
-      } catch (e) {
-        console.error("Storage load error:", e);
-        return buildDefaultState();
-      }
-    }
-
-    function persistStateToStorage() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        setDirty(false);
-      } catch (e) {
-        showAppAlert("Could not save to browser storage: " + e.message);
-      }
-    }
-
-    function setDirty(flag) {
-      isDirty = flag;
-      const hBtn = document.getElementById("header-save-btn");
-      const mBtn = document.getElementById("mobile-save-btn");
-      const mLbl = document.getElementById("mobile-dirty-label");
-      const badge = document.getElementById("toolbar-dirty-badge");
-
-      if (flag) {
-        if (hBtn) { hBtn.className = "btn btn-save-dirty"; hBtn.textContent = "Save Changes ●"; }
-        if (mBtn) { mBtn.className = "btn btn-save-dirty btn-sm"; mBtn.textContent = "Save Changes ●"; }
-        if (mLbl) { mLbl.textContent = "Unsaved changes"; mLbl.style.color = "var(--warning)"; }
-        if (badge) { badge.className = "unsaved-badge"; badge.textContent = "Unsaved changes ●"; }
-      } else {
-        if (hBtn) { hBtn.className = "btn btn-save-clean"; hBtn.textContent = "Saved ✓"; }
-        if (mBtn) { mBtn.className = "btn btn-save-clean btn-sm"; mBtn.textContent = "Saved ✓"; }
-        if (mLbl) { mLbl.textContent = "All changes saved"; mLbl.style.color = "var(--text-muted)"; }
-        if (badge) { badge.className = "saved-badge"; badge.textContent = "Saved ✓"; }
-      }
-    }
-
-    function saveCurrentChanges() {
-      persistStateToStorage();
-      showToast("All changes saved offline ✓");
-    }
-
-    async function confirmDiscardIfDirty() {
-      if (!isDirty) return true;
-      return await showAppConfirm("You have unsaved changes on this page. Switch without saving?", "Unsaved Changes", "Switch Anyway", true);
-    }
-
-    /* IndexedDB for Offline Photos & Bills */
+    /* --- IndexedDB Photo Storage --- */
     function openAttachmentsDB() {
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) {
@@ -2089,15 +1937,25 @@
       });
     }
 
+    async function dbPutAttachment(record) {
+      const db = await openAttachmentsDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
     async function dbGetAttachmentsByOwner(ownerId) {
       try {
         const db = await openAttachmentsDB();
-        return await new Promise((resolve, reject) => {
+        return new Promise((resolve) => {
           const tx = db.transaction(DB_STORE, "readonly");
           const idx = tx.objectStore(DB_STORE).index("ownerId");
           const req = idx.getAll(ownerId);
           req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
+          req.onerror = () => resolve([]);
         });
       } catch (e) {
         return [];
@@ -2107,44 +1965,33 @@
     async function dbGetAllAttachments() {
       try {
         const db = await openAttachmentsDB();
-        return await new Promise((resolve, reject) => {
+        return new Promise((resolve) => {
           const tx = db.transaction(DB_STORE, "readonly");
           const req = tx.objectStore(DB_STORE).getAll();
           req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
+          req.onerror = () => resolve([]);
         });
       } catch (e) {
         return [];
       }
     }
 
-    async function dbPutAttachment(record) {
-      const db = await openAttachmentsDB();
-      return await new Promise((resolve, reject) => {
-        const tx = db.transaction(DB_STORE, "readwrite");
-        tx.objectStore(DB_STORE).put(record);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
     async function dbDeleteAttachment(id) {
       const db = await openAttachmentsDB();
-      return await new Promise((resolve, reject) => {
+      return new Promise((resolve, reject) => {
         const tx = db.transaction(DB_STORE, "readwrite");
         tx.objectStore(DB_STORE).delete(id);
-        tx.oncomplete = () => resolve(true);
+        tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
     }
 
-    function compressImageFile(file) {
+    function compressImageFile(file, maxDim = 1280, quality = 0.78) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            const maxDim = 1280;
             let w = img.width;
             let h = img.height;
             if (w > maxDim || h > maxDim) {
@@ -2161,14 +2008,333 @@
             canvas.height = h;
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL("image/jpeg", 0.78));
+            resolve(canvas.toDataURL("image/jpeg", quality));
           };
-          img.onerror = () => reject(new Error("Invalid image"));
+          img.onerror = reject;
           img.src = ev.target.result;
         };
-        reader.onerror = () => reject(new Error("File read failed"));
+        reader.onerror = reject;
         reader.readAsDataURL(file);
       });
+    }
+
+    /* --- Default Workspace & Migrations --- */
+    function buildYearlySection() {
+      const cols = [
+        { id: "col_yr_det", name: "Details", type: "text" },
+        { id: "col_yr_amt", name: "Amount", type: "amount" },
+        { id: "col_yr_dt", name: "Date", type: "date" },
+        { id: "col_yr_mode", name: "Mode of Payment", type: "mode" },
+        { id: "col_yr_cmt", name: "Comment", type: "text" }
+      ];
+      const items = [
+        "LIC",
+        "House Tax",
+        "Medical Insurance",
+        "RO AMC",
+        "Scooty Service",
+        "Car Service",
+        "Rice",
+        "Sarso Oil"
+      ];
+      const rows = items.map(item => ({
+        id: uid("row"),
+        cells: {
+          col_yr_det: item,
+          col_yr_amt: "",
+          col_yr_dt: "",
+          col_yr_mode: "",
+          col_yr_cmt: ""
+        }
+      }));
+      return {
+        id: "sec_yearly_expenses",
+        name: "Yearly Expenses",
+        type: "excel",
+        fixed: true,
+        template: {
+          columns: JSON.parse(JSON.stringify(cols)),
+          prefillFirstCol: [...items]
+        },
+        activeTabId: "tab_yr_2026",
+        tabs: [
+          {
+            id: "tab_yr_2026",
+            name: "2026",
+            columns: cols,
+            rows
+          }
+        ]
+      };
+    }
+
+    function buildTodoSection() {
+      return {
+        id: "sec_todo_list",
+        name: "To-Do",
+        type: "todo",
+        fixed: true,
+        activeTabId: "tab_todo_main",
+        tabs: [
+          {
+            id: "tab_todo_main",
+            name: "My Tasks",
+            rows: [
+              { id: uid("row"), done: false, details: "", date: "" },
+              { id: uid("row"), done: false, details: "", date: "" }
+            ]
+          }
+        ]
+      };
+    }
+
+    function createDefaultState() {
+      const accCols = [
+        { id: "col_acc_dt", name: "Date", type: "date" },
+        { id: "col_acc_diye", name: "Amount Diye", type: "amount" },
+        { id: "col_acc_liye", name: "Amount Liye", type: "amount" },
+        { id: "col_acc_mode", name: "Mode of Payment", type: "mode" },
+        { id: "col_acc_cmt", name: "Comment", type: "text" }
+      ];
+
+      const monCols = [
+        { id: "col_mon_exp", name: "Expense Name", type: "text" },
+        { id: "col_mon_amt", name: "Amount", type: "amount" },
+        { id: "col_mon_dt", name: "Date", type: "date" },
+        { id: "col_mon_mode", name: "Mode of Payment", type: "mode" },
+        { id: "col_mon_cmt", name: "Comment", type: "text" }
+      ];
+      const monDefaults = [
+        "House Rent",
+        "Electricity Bill",
+        "Milk & Dairy",
+        "Groceries",
+        "Mobile & WiFi",
+        "Petrol / Fuel",
+        "Maid / Help",
+        "Medical / Pharmacy",
+        "Gas Cylinder",
+        "Misc / Other"
+      ];
+
+      const passCols = [
+        { id: "col_pw_app", name: "Application", type: "text" },
+        { id: "col_pw_id", name: "ID / Username", type: "text" },
+        { id: "col_pw_pass", name: "Password", type: "password" },
+        { id: "col_pw_cmt", name: "Comment", type: "text" }
+      ];
+
+      return {
+        pinHash: null,
+        pinSkipped: false,
+        securityQuestion: "",
+        securityAnswerHash: null,
+        activeSectionId: "sec_account_book",
+        sections: [
+          {
+            id: "sec_account_book",
+            name: "Account Book",
+            type: "excel",
+            fixed: true,
+            template: { columns: JSON.parse(JSON.stringify(accCols)), prefillFirstCol: [] },
+            activeTabId: "tab_acc_1",
+            tabs: [
+              {
+                id: "tab_acc_1",
+                name: "Friend 1",
+                columns: accCols,
+                rows: [
+                  { id: uid("row"), cells: { col_acc_dt: "", col_acc_diye: "", col_acc_liye: "", col_acc_mode: "", col_acc_cmt: "" } },
+                  { id: uid("row"), cells: { col_acc_dt: "", col_acc_diye: "", col_acc_liye: "", col_acc_mode: "", col_acc_cmt: "" } }
+                ]
+              }
+            ]
+          },
+          {
+            id: "sec_monthly_expense",
+            name: "Monthly Expense",
+            type: "excel",
+            fixed: true,
+            template: { columns: JSON.parse(JSON.stringify(monCols)), prefillFirstCol: [...monDefaults] },
+            activeTabId: "tab_mon_1",
+            tabs: [
+              {
+                id: "tab_mon_1",
+                name: "Dec 2026",
+                columns: monCols,
+                rows: monDefaults.map(name => ({
+                  id: uid("row"),
+                  cells: { col_mon_exp: name, col_mon_amt: "", col_mon_dt: "", col_mon_mode: "", col_mon_cmt: "" }
+                }))
+              }
+            ]
+          },
+          buildYearlySection(),
+          {
+            id: "sec_id_passwords",
+            name: "ID & Passwords",
+            type: "excel",
+            fixed: true,
+            template: { columns: JSON.parse(JSON.stringify(passCols)), prefillFirstCol: [] },
+            activeTabId: "tab_pw_1",
+            tabs: [
+              {
+                id: "tab_pw_1",
+                name: "Personal Accounts",
+                columns: passCols,
+                rows: [
+                  { id: uid("row"), cells: { col_pw_app: "", col_pw_id: "", col_pw_pass: "", col_pw_cmt: "" } }
+                ]
+              }
+            ]
+          },
+          buildTodoSection(),
+          {
+            id: "sec_shayari",
+            name: "Shayari",
+            type: "notepad",
+            fixed: true,
+            fontSize: "md",
+            activeTabId: "tab_shy_1",
+            tabs: [
+              {
+                id: "tab_shy_1",
+                name: "My Collection",
+                content: ""
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    function migrateState(st) {
+      if (!st || !Array.isArray(st.sections)) return createDefaultState();
+
+      // Ensure all built-in sections remain fixed so they cannot be accidentally deleted
+      const builtInIds = [
+        "sec_account_book",
+        "sec_monthly_expense",
+        "sec_yearly_expenses",
+        "sec_id_passwords",
+        "sec_todo_list",
+        "sec_shayari"
+      ];
+      st.sections.forEach(s => {
+        if (builtInIds.includes(s.id)) s.fixed = true;
+      });
+
+      // Ensure Yearly Expenses exists right after Monthly Expense
+      if (!st.sections.some(s => s.id === "sec_yearly_expenses" || s.name.toLowerCase() === "yearly expenses")) {
+        const monIdx = st.sections.findIndex(s => s.id === "sec_monthly_expense");
+        const yrSec = buildYearlySection();
+        if (monIdx >= 0) st.sections.splice(monIdx + 1, 0, yrSec);
+        else st.sections.push(yrSec);
+      }
+
+      // Ensure To-Do section exists
+      if (!st.sections.some(s => s.type === "todo" || s.id === "sec_todo_list")) {
+        st.sections.push(buildTodoSection());
+      }
+
+      return st;
+    }
+
+    function loadStateFromStorage() {
+      try {
+        let raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          for (const k of LEGACY_KEYS) {
+            const old = localStorage.getItem(k);
+            if (old) {
+              raw = old;
+              break;
+            }
+          }
+        }
+        if (raw) {
+          const parsed = migrateState(JSON.parse(raw));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          return parsed;
+        }
+      } catch (e) {
+        console.warn("Storage load fallback:", e);
+      }
+      const fresh = createDefaultState();
+      persistStateToStorage(fresh);
+      return fresh;
+    }
+
+    function persistStateToStorage(stateObj = appState) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
+      } catch (e) {
+        console.error("Failed to save to localStorage:", e);
+      }
+    }
+
+    function setDirty(flag) {
+      isDirty = flag;
+      const headerBtn = document.getElementById("header-save-btn");
+      const mobileBtn = document.getElementById("mobile-save-btn");
+      const mobileLbl = document.getElementById("mobile-dirty-label");
+      const toolbarBadge = document.getElementById("toolbar-dirty-badge");
+
+      if (isDirty) {
+        headerBtn.textContent = "Save Changes ●";
+        headerBtn.className = "btn btn-save-dirty";
+        if (mobileBtn) {
+          mobileBtn.textContent = "Save Changes ●";
+          mobileBtn.className = "btn btn-save-dirty btn-sm";
+        }
+        if (mobileLbl) {
+          mobileLbl.textContent = "Unsaved changes";
+          mobileLbl.style.color = "var(--warning)";
+        }
+        if (toolbarBadge) {
+          toolbarBadge.textContent = "Unsaved changes ●";
+          toolbarBadge.className = "unsaved-badge";
+        }
+      } else {
+        headerBtn.textContent = "Saved ✓";
+        headerBtn.className = "btn btn-save-clean";
+        if (mobileBtn) {
+          mobileBtn.textContent = "Saved ✓";
+          mobileBtn.className = "btn btn-save-clean btn-sm";
+        }
+        if (mobileLbl) {
+          mobileLbl.textContent = "All changes saved";
+          mobileLbl.style.color = "var(--text-muted)";
+        }
+        if (toolbarBadge) {
+          toolbarBadge.textContent = "Saved ✓";
+          toolbarBadge.className = "saved-badge";
+        }
+      }
+    }
+
+    function saveCurrentChanges() {
+      persistStateToStorage();
+      setDirty(false);
+      showToast("Saved ✓");
+    }
+
+    async function confirmDiscardIfDirty() {
+      if (!isDirty) return true;
+      return await showAppConfirm(
+        "You have unsaved changes on this page. Switch without saving?",
+        "Unsaved Changes",
+        "Discard & Switch",
+        true
+      );
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
     }
 
     /* ==========================================================================
@@ -2177,53 +2343,43 @@
     function initLockFlow() {
       const lockScreen = document.getElementById("lock-screen");
       if (appState.pinHash) {
+        lockScreen.classList.remove("hidden");
         showLockSubView("unlock");
-        lockScreen.classList.remove("hidden");
       } else if (!appState.pinSkipped) {
-        showLockSubView("setup");
         lockScreen.classList.remove("hidden");
+        showLockSubView("setup");
       } else {
         lockScreen.classList.add("hidden");
       }
     }
 
-    function showLockSubView(viewName) {
+    function showLockSubView(view) {
       ["setup", "unlock", "forgot"].forEach(v => {
-        document.getElementById("lock-view-" + v).classList.toggle("hidden", v !== viewName);
+        document.getElementById("lock-view-" + v).classList.toggle("hidden", v !== view);
       });
       ["setup-error", "unlock-error", "forgot-error"].forEach(id => {
         document.getElementById(id).classList.add("hidden");
       });
 
-      if (viewName === "unlock") {
+      if (view === "unlock") {
         const inp = document.getElementById("unlock-pin-input");
         inp.value = "";
-        setTimeout(() => inp.focus(), 50);
-      } else if (viewName === "forgot") {
-        const qBox = document.getElementById("forgot-question-section");
-        const noQ = document.getElementById("forgot-no-question-msg");
+        setTimeout(() => inp.focus(), 60);
+      } else if (view === "forgot") {
+        const hasQ = !!(appState.securityQuestion && appState.securityAnswerHash);
+        document.getElementById("forgot-question-section").classList.toggle("hidden", !hasQ);
+        document.getElementById("forgot-no-question-msg").classList.toggle("hidden", hasQ);
         document.getElementById("forgot-newpin-fields").classList.add("hidden");
         document.getElementById("forgot-verify-btn").classList.remove("hidden");
-        document.getElementById("forgot-a-input").value = "";
-
-        if (appState.securityQuestion && appState.securityAnswerHash) {
+        if (hasQ) {
           document.getElementById("forgot-q-label").textContent = "Question: " + appState.securityQuestion;
-          qBox.classList.remove("hidden");
-          noQ.classList.add("hidden");
-        } else {
-          qBox.classList.add("hidden");
-          noQ.classList.remove("hidden");
+          document.getElementById("forgot-a-input").value = "";
         }
       }
     }
 
-    function toggleSetupRecoveryFields() {
-      document.getElementById("setup-recovery-box").classList.toggle("hidden");
-    }
-
     function togglePinVisibility(inputId, btn) {
       const inp = document.getElementById(inputId);
-      if (!inp) return;
       if (inp.type === "password") {
         inp.type = "text";
         btn.textContent = "🙈";
@@ -2233,26 +2389,26 @@
       }
     }
 
-    function showLockErr(id, msg) {
-      const el = document.getElementById(id);
-      el.textContent = msg;
-      el.classList.remove("hidden");
+    function toggleSetupRecoveryFields() {
+      document.getElementById("setup-recovery-box").classList.toggle("hidden");
     }
 
     function handleSetupPin() {
       const p1 = document.getElementById("setup-pin-input").value.trim();
       const p2 = document.getElementById("setup-pin-confirm").value.trim();
-      const q = document.getElementById("setup-sec-q").value.trim();
-      const a = document.getElementById("setup-sec-a").value.trim();
-
+      const err = document.getElementById("setup-error");
       if (p1.length < 4) {
-        showLockErr("setup-error", "Please enter at least 4 characters.");
+        err.textContent = "Please enter a PIN or password with at least 4 characters.";
+        err.classList.remove("hidden");
         return;
       }
       if (p1 !== p2) {
-        showLockErr("setup-error", "PIN and Confirm PIN do not match.");
+        err.textContent = "Both PIN entries do not match.";
+        err.classList.remove("hidden");
         return;
       }
+      const q = document.getElementById("setup-sec-q").value.trim();
+      const a = document.getElementById("setup-sec-a").value.trim();
       appState.pinHash = simpleHash(p1);
       appState.pinSkipped = false;
       if (q && a) {
@@ -2261,7 +2417,7 @@
       }
       persistStateToStorage();
       document.getElementById("lock-screen").classList.add("hidden");
-      showToast("PIN lock enabled ✓");
+      showToast("PIN saved ✓");
     }
 
     function handleSkipPin() {
@@ -2272,97 +2428,71 @@
 
     function handleUnlock() {
       const val = document.getElementById("unlock-pin-input").value.trim();
-      if (!val) {
-        showLockErr("unlock-error", "Please enter your PIN or password.");
-        return;
-      }
+      const err = document.getElementById("unlock-error");
       if (simpleHash(val) === appState.pinHash) {
+        err.classList.add("hidden");
         document.getElementById("lock-screen").classList.add("hidden");
       } else {
-        showLockErr("unlock-error", "Incorrect PIN. Please try again.");
+        err.textContent = "Incorrect PIN or password. Please try again.";
+        err.classList.remove("hidden");
       }
     }
 
     function handleVerifyRecovery() {
       const ans = document.getElementById("forgot-a-input").value.trim().toLowerCase();
-      if (!ans || simpleHash(ans) !== appState.securityAnswerHash) {
-        showLockErr("forgot-error", "Recovery answer does not match.");
-        return;
+      const err = document.getElementById("forgot-error");
+      if (simpleHash(ans) === appState.securityAnswerHash) {
+        err.classList.add("hidden");
+        document.getElementById("forgot-verify-btn").classList.add("hidden");
+        document.getElementById("forgot-newpin-fields").classList.remove("hidden");
+      } else {
+        err.textContent = "Recovery answer did not match.";
+        err.classList.remove("hidden");
       }
-      document.getElementById("forgot-error").classList.add("hidden");
-      document.getElementById("forgot-verify-btn").classList.add("hidden");
-      document.getElementById("forgot-newpin-fields").classList.remove("hidden");
     }
 
     function handleSaveResetPin() {
       const np = document.getElementById("forgot-new-pin").value.trim();
+      const err = document.getElementById("forgot-error");
       if (np.length < 4) {
-        showLockErr("forgot-error", "New PIN must be at least 4 characters.");
+        err.textContent = "New PIN must be at least 4 characters.";
+        err.classList.remove("hidden");
         return;
       }
       appState.pinHash = simpleHash(np);
       persistStateToStorage();
       document.getElementById("lock-screen").classList.add("hidden");
-      showToast("PIN updated & unlocked ✓");
+      showToast("PIN updated ✓");
     }
 
     async function handleFullFactoryReset() {
-      const ok = await showAppConfirm("This will clear your PIN lock and reset local diary data to defaults. Continue?", "Reset Diary", "Reset Everything", true);
+      const ok = await showAppConfirm(
+        "This will remove the PIN lock and reset local workspace storage in this browser. Continue?",
+        "Reset Lock & Local Data",
+        "Yes, Reset",
+        true
+      );
       if (!ok) return;
       localStorage.removeItem(STORAGE_KEY);
-      appState = buildDefaultState();
-      appState.pinSkipped = true;
+      appState = createDefaultState();
       persistStateToStorage();
       document.getElementById("lock-screen").classList.add("hidden");
       renderAll();
-      showToast("Diary reset. You can restore your .json backup now.");
+      showToast("Workspace reset ✓");
     }
 
-    async function lockWorkspaceNow() {
-      if (isDirty) {
-        const ok = await showAppConfirm("You have unsaved changes. Lock anyway?", "Unsaved Changes", "Lock Now", true);
-        if (!ok) return;
-      }
-      if (!appState.pinHash) {
-        showLockSubView("setup");
-      } else {
+    function lockWorkspaceNow() {
+      if (appState.pinHash) {
+        document.getElementById("lock-screen").classList.remove("hidden");
         showLockSubView("unlock");
+      } else {
+        openSettingsModal();
       }
-      document.getElementById("lock-screen").classList.remove("hidden");
     }
 
     /* ==========================================================================
-       3. NAVIGATION: SECTIONS & TABS
+       3. SIDEBAR & TABS NAVIGATION
        ========================================================================== */
-    function getActiveSection() {
-      return appState.sections.find(s => s.id === appState.activeSectionId) || appState.sections[0];
-    }
-
-    function getActiveTab(section) {
-      if (!section || !section.tabs || section.tabs.length === 0) return null;
-      return section.tabs.find(t => t.id === section.activeTabId) || section.tabs[0];
-    }
-
-    async function selectSection(sectionId) {
-      if (sectionId === appState.activeSectionId) { closeMobileSidebar(); return; }
-      if (!(await confirmDiscardIfDirty())) return;
-      appState.activeSectionId = sectionId;
-      setDirty(false);
-      persistStateToStorage();
-      closeMobileSidebar();
-      renderAll();
-    }
-
-    async function selectTab(tabId) {
-      const sec = getActiveSection();
-      if (!sec || sec.activeTabId === tabId) return;
-      if (!(await confirmDiscardIfDirty())) return;
-      sec.activeTabId = tabId;
-      setDirty(false);
-      persistStateToStorage();
-      renderAll();
-    }
-
     function openMobileSidebar() {
       document.getElementById("sidebar").classList.add("open");
       document.getElementById("sidebar-backdrop").classList.add("open");
@@ -2373,29 +2503,42 @@
       document.getElementById("sidebar-backdrop").classList.remove("open");
     }
 
+    function getActiveSection() {
+      return appState.sections.find(s => s.id === appState.activeSectionId) || appState.sections[0];
+    }
+
+    function getActiveTab(sec) {
+      if (!sec || !sec.tabs || sec.tabs.length === 0) return null;
+      return sec.tabs.find(t => t.id === sec.activeTabId) || sec.tabs[0];
+    }
+
     function renderSidebar() {
       const list = document.getElementById("sections-list");
       list.innerHTML = "";
+
       appState.sections.forEach(sec => {
-        const div = document.createElement("div");
-        div.className = "section-item" + (sec.id === appState.activeSectionId ? " active" : "");
-        div.onclick = () => selectSection(sec.id);
+        const item = document.createElement("div");
+        item.className = "section-item" + (sec.id === appState.activeSectionId ? " active" : "");
+        item.onclick = () => selectSection(sec.id);
 
         const icon = sec.type === "notepad" ? "📝" : sec.type === "todo" ? "☑️" : "📊";
         const left = document.createElement("div");
         left.className = "section-item-left";
         left.innerHTML = `<span>${icon}</span><span class="section-item-name">${escapeHtml(sec.name)}</span>`;
 
-        const acts = document.createElement("div");
-        acts.className = "section-item-actions";
+        const actions = document.createElement("div");
+        actions.className = "section-item-actions";
 
         const renBtn = document.createElement("button");
         renBtn.type = "button";
         renBtn.className = "sec-mini-btn";
         renBtn.title = "Rename Section";
         renBtn.textContent = "✏️";
-        renBtn.onclick = (e) => { e.stopPropagation(); renameSection(sec.id); };
-        acts.appendChild(renBtn);
+        renBtn.onclick = (e) => {
+          e.stopPropagation();
+          renameSection(sec.id);
+        };
+        actions.appendChild(renBtn);
 
         if (!sec.fixed) {
           const delBtn = document.createElement("button");
@@ -2403,14 +2546,31 @@
           delBtn.className = "sec-mini-btn";
           delBtn.title = "Delete Section";
           delBtn.textContent = "🗑️";
-          delBtn.onclick = (e) => { e.stopPropagation(); deleteSection(sec.id); };
-          acts.appendChild(delBtn);
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            deleteSection(sec.id);
+          };
+          actions.appendChild(delBtn);
         }
 
-        div.appendChild(left);
-        div.appendChild(acts);
-        list.appendChild(div);
+        item.appendChild(left);
+        item.appendChild(actions);
+        list.appendChild(item);
       });
+    }
+
+    async function selectSection(secId) {
+      if (secId === appState.activeSectionId) {
+        closeMobileSidebar();
+        return;
+      }
+      if (!(await confirmDiscardIfDirty())) return;
+      setDirty(false);
+      appState.activeSectionId = secId;
+      persistStateToStorage();
+      closeMobileSidebar();
+      clearGlobalSearch();
+      renderAll();
     }
 
     async function renameSection(secId) {
@@ -2428,11 +2588,16 @@
     async function deleteSection(secId) {
       const sec = appState.sections.find(s => s.id === secId);
       if (!sec || sec.fixed) return;
-      const ok = await showAppConfirm(`Delete section "${sec.name}" and all its tabs?`, "Delete Section", "Delete", true);
+      const ok = await showAppConfirm(
+        `Delete section "${sec.name}" and all its tabs?`,
+        "Delete Section",
+        "Delete",
+        true
+      );
       if (!ok) return;
       appState.sections = appState.sections.filter(s => s.id !== secId);
-      if (appState.activeSectionId === secId && appState.sections.length > 0) {
-        appState.activeSectionId = appState.sections[0].id;
+      if (appState.activeSectionId === secId) {
+        appState.activeSectionId = appState.sections[0]?.id || null;
       }
       persistStateToStorage();
       renderAll();
@@ -2458,16 +2623,21 @@
         span.textContent = tab.name;
         pill.appendChild(span);
 
-        const dots = document.createElement("button");
-        dots.type = "button";
-        dots.className = "tab-menu-dots";
-        dots.textContent = "⋮";
-        dots.title = "Rename or Delete Tab";
-        dots.onclick = (e) => {
+        const actGroup = document.createElement("span");
+        actGroup.className = "tab-pill-actions";
+
+        const renBtn = document.createElement("button");
+        renBtn.type = "button";
+        renBtn.className = "tab-act-btn";
+        renBtn.textContent = "✏️";
+        renBtn.title = "Rename Tab";
+        renBtn.onclick = (e) => {
           e.stopPropagation();
-          openTabQuickMenu(tab.id);
+          renameTabById(tab.id);
         };
-        pill.appendChild(dots);
+
+        actGroup.appendChild(renBtn);
+        pill.appendChild(actGroup);
 
         bar.appendChild(pill);
       });
@@ -2478,13 +2648,24 @@
       addTabBtn.textContent = "+ New Tab";
       addTabBtn.onclick = createNewTabInSection;
       bar.appendChild(addTabBtn);
+
+      if (sec.tabs.length > 0) {
+        const removeTabBtn = document.createElement("button");
+        removeTabBtn.type = "button";
+        removeTabBtn.className = "btn-remove-tab";
+        removeTabBtn.textContent = "🗑️ Remove Tab";
+        removeTabBtn.title = "Remove a tab from this section";
+        removeTabBtn.onclick = openRemoveTabDialog;
+        bar.appendChild(removeTabBtn);
+      }
     }
 
     async function createNewTabInSection() {
       if (!(await confirmDiscardIfDirty())) return;
       const sec = getActiveSection();
       if (!sec) return;
-      const name = await showAppPrompt(`Enter name for new tab in "${sec.name}":`, "", "New Tab", "e.g., Jan 2027, Amit, Work...");
+      const defaultName = sec.id === "sec_yearly_expenses" ? "2027" : "New Tab " + (sec.tabs.length + 1);
+      const name = await showAppPrompt("Enter new tab / page name:", defaultName, "Create New Tab");
       if (!name || !name.trim()) return;
 
       const newTabId = uid("tab");
@@ -2497,62 +2678,93 @@
           rows: [{ id: uid("row"), done: false, details: "", date: "" }]
         });
       } else {
-        const cols = JSON.parse(JSON.stringify(sec.template?.columns || [{ id: "c1", name: "Details", type: "text" }]));
+        const tplCols = JSON.parse(JSON.stringify(sec.template?.columns || [{ id: uid("col"), name: "Details", type: "text" }]));
         const prefill = sec.template?.prefillFirstCol || [];
         let rows = [];
-        if (prefill.length > 0 && cols.length > 0) {
+        if (prefill.length > 0) {
           rows = prefill.map(val => {
             const cells = {};
-            cols.forEach((c, idx) => { cells[c.id] = idx === 0 ? val : ""; });
+            tplCols.forEach((c, i) => { cells[c.id] = i === 0 ? val : ""; });
             return { id: uid("row"), cells };
           });
         } else {
           const cells = {};
-          cols.forEach(c => { cells[c.id] = ""; });
+          tplCols.forEach(c => { cells[c.id] = ""; });
           rows = [{ id: uid("row"), cells }];
         }
-        sec.tabs.push({ id: newTabId, name: name.trim(), columns: cols, rows });
+        sec.tabs.push({ id: newTabId, name: name.trim(), columns: tplCols, rows });
       }
+
       sec.activeTabId = newTabId;
+      setDirty(false);
       persistStateToStorage();
       renderAll();
-      showToast(`Tab "${name.trim()}" added ✓`);
+      showToast(`Tab "${name.trim()}" created ✓`);
     }
 
-    async function openTabQuickMenu(tabId) {
+    async function selectTab(tabId) {
+      const sec = getActiveSection();
+      if (!sec || sec.activeTabId === tabId) return;
+      if (!(await confirmDiscardIfDirty())) return;
+      setDirty(false);
+      sec.activeTabId = tabId;
+      persistStateToStorage();
+      renderAll();
+    }
+
+    async function renameTabById(tabId) {
       const sec = getActiveSection();
       const tab = sec?.tabs.find(t => t.id === tabId);
       if (!tab) return;
-      const choice = await showAppChoices(
-        `Manage tab "${tab.name}":`,
-        [
-          { value: "rename", label: "✏️ Rename Tab" },
-          { value: "delete", label: "🗑️ Delete Tab", danger: true }
-        ],
-        "Tab Options"
-      );
-      if (choice === "rename") {
-        const next = await showAppPrompt("Enter new tab name:", tab.name, "Rename Tab");
-        if (next && next.trim()) {
-          tab.name = next.trim();
-          persistStateToStorage();
-          renderTabsBar();
-          showToast("Tab renamed ✓");
-        }
-      } else if (choice === "delete") {
-        if (sec.tabs.length <= 1) {
-          await showAppAlert("At least one tab is required in a section.");
-          return;
-        }
-        const ok = await showAppConfirm(`Delete tab "${tab.name}"?`, "Delete Tab", "Delete", true);
-        if (ok) {
-          sec.tabs = sec.tabs.filter(t => t.id !== tabId);
-          sec.activeTabId = sec.tabs[0].id;
-          persistStateToStorage();
-          renderAll();
-          showToast("Tab deleted");
-        }
+      const next = await showAppPrompt("Enter new tab name:", tab.name, "Rename Tab");
+      if (next && next.trim()) {
+        tab.name = next.trim();
+        persistStateToStorage();
+        renderTabsBar();
+        showToast("Tab renamed ✓");
       }
+    }
+
+    async function openRemoveTabDialog() {
+      const sec = getActiveSection();
+      if (!sec || !sec.tabs || sec.tabs.length === 0) return;
+
+      const orderedTabs = [...sec.tabs].sort((a, b) =>
+        a.id === sec.activeTabId ? -1 : b.id === sec.activeTabId ? 1 : 0
+      );
+
+      const chosenId = await openAppDialog({
+        title: "Remove Tab",
+        message: `Select which tab to remove from "${sec.name}":`,
+        mode: "select",
+        okText: "Continue",
+        danger: true,
+        choices: orderedTabs.map(t => ({
+          value: t.id,
+          label: t.id === sec.activeTabId ? `${t.name} (Current Tab)` : t.name
+        }))
+      });
+
+      if (!chosenId) return;
+      const targetTab = sec.tabs.find(t => t.id === chosenId);
+      if (!targetTab) return;
+
+      const ok = await showAppConfirm(
+        `Are you sure you want to permanently remove "${targetTab.name}" and all entries inside it?`,
+        "Confirm Tab Removal",
+        "Yes, Remove Tab",
+        true
+      );
+      if (!ok) return;
+
+      sec.tabs = sec.tabs.filter(t => t.id !== chosenId);
+      if (sec.activeTabId === chosenId) {
+        sec.activeTabId = sec.tabs.length > 0 ? sec.tabs[0].id : null;
+      }
+      setDirty(false);
+      persistStateToStorage();
+      renderAll();
+      showToast(`Tab "${targetTab.name}" removed`);
     }
 
     /* ==========================================================================
@@ -2573,18 +2785,143 @@
       el.style.height = Math.max(38, el.scrollHeight) + "px";
     }
 
+    function toggleMobileViewMode() {
+      mobileTableMode = !mobileTableMode;
+      document.body.classList.toggle("mobile-card-mode", !mobileTableMode);
+      renderWorkspace();
+    }
+
+    function isWideMobileColumn(col) {
+      const lower = (col.name || "").toLowerCase();
+      return (
+        col.type === "password" ||
+        lower.includes("comment") ||
+        lower.includes("remark") ||
+        lower.includes("note") ||
+        lower.includes("detail") ||
+        lower.includes("expense") ||
+        lower.includes("application") ||
+        lower.includes("name")
+      );
+    }
+
+    function createCellInputWidget(col, row, containerEl) {
+      const val = row.cells[col.id] ?? "";
+      if (!String(val).trim()) containerEl.classList.add("is-empty-cell");
+
+      if (col.type === "amount") {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.inputMode = "decimal";
+        inp.className = "cell-amount-input";
+        inp.placeholder = "0";
+        inp.value = val;
+        inp.oninput = () => {
+          row.cells[col.id] = inp.value;
+          containerEl.classList.toggle("is-empty-cell", !inp.value.trim());
+          setDirty(true);
+        };
+        containerEl.appendChild(inp);
+      } else if (col.type === "date") {
+        const inp = document.createElement("input");
+        inp.type = "date";
+        inp.className = "cell-date-input" + (!val ? " is-empty-date" : "");
+        inp.value = val;
+        inp.onchange = () => {
+          row.cells[col.id] = inp.value;
+          inp.classList.toggle("is-empty-date", !inp.value);
+          containerEl.classList.toggle("is-empty-cell", !inp.value);
+          setDirty(true);
+        };
+        containerEl.appendChild(inp);
+      } else if (col.type === "mode") {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.setAttribute("list", "payment-modes-datalist");
+        inp.className = "cell-textarea";
+        inp.style.minHeight = "38px";
+        inp.placeholder = "UPI / Cash / Bank...";
+        inp.value = val;
+        inp.oninput = () => {
+          row.cells[col.id] = inp.value;
+          containerEl.classList.toggle("is-empty-cell", !inp.value.trim());
+          setDirty(true);
+        };
+        containerEl.appendChild(inp);
+      } else if (col.type === "password") {
+        const wrap = document.createElement("div");
+        wrap.className = "cell-pass-wrap";
+        const inp = document.createElement("input");
+        inp.type = "password";
+        inp.className = "cell-pass-input";
+        inp.placeholder = "••••••";
+        inp.value = val;
+        inp.oninput = () => {
+          row.cells[col.id] = inp.value;
+          containerEl.classList.toggle("is-empty-cell", !inp.value.trim());
+          setDirty(true);
+        };
+
+        const eyeBtn = document.createElement("button");
+        eyeBtn.type = "button";
+        eyeBtn.className = "cell-icon-btn";
+        eyeBtn.textContent = "👁️";
+        eyeBtn.title = "Show / Hide";
+        eyeBtn.onclick = () => {
+          inp.type = inp.type === "password" ? "text" : "password";
+          eyeBtn.textContent = inp.type === "password" ? "👁️" : "🙈";
+        };
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "cell-icon-btn";
+        copyBtn.textContent = "📋";
+        copyBtn.title = "Copy";
+        copyBtn.onclick = () => copyTextToClipboard(inp.value);
+
+        wrap.appendChild(inp);
+        wrap.appendChild(eyeBtn);
+        wrap.appendChild(copyBtn);
+        containerEl.appendChild(wrap);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.rows = 1;
+        ta.className = "cell-textarea";
+        ta.placeholder = "Enter...";
+        ta.value = val;
+        ta.oninput = () => {
+          row.cells[col.id] = ta.value;
+          containerEl.classList.toggle("is-empty-cell", !ta.value.trim());
+          autoGrowTextarea(ta);
+          setDirty(true);
+        };
+        containerEl.appendChild(ta);
+        requestAnimationFrame(() => autoGrowTextarea(ta));
+      }
+    }
+
     function renderWorkspace() {
+      document.body.classList.toggle("mobile-card-mode", !mobileTableMode);
       const searchVal = document.getElementById("global-search-input").value.trim();
       if (searchVal) {
         handleGlobalSearch(searchVal);
         return;
       }
 
-      const sec = getActiveSection();
-      const tab = getActiveTab(sec);
       const body = document.getElementById("workspace-body");
       body.innerHTML = "";
-      if (!sec || !tab) return;
+      const sec = getActiveSection();
+      const tab = getActiveTab(sec);
+      if (!sec || !tab) {
+        body.innerHTML = `
+          <div style="text-align:center; padding:48px 20px; background:var(--bg-surface); border-radius:var(--radius-lg); border:1px dashed var(--border-color); color:var(--text-muted);">
+            <p style="font-size:0.95rem; font-weight:600; color:var(--text-main); margin-bottom:6px;">No tabs in "${escapeHtml(sec ? sec.name : "this section")}"</p>
+            <p style="font-size:0.84rem; margin-bottom:14px;">Click below to create a fresh tab using this section's template.</p>
+            <button type="button" class="btn btn-primary btn-sm" onclick="createNewTabInSection()">+ Create First Tab</button>
+          </div>
+        `;
+        return;
+      }
 
       if (sec.type === "notepad") {
         renderNotepadWorkspace(body, sec, tab);
@@ -2604,6 +2941,7 @@
           <button type="button" class="btn btn-primary btn-sm" onclick="addExcelRow()">+ Add Row</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="addExcelColumnPrompt()">+ Add Column</button>
           <button type="button" class="btn btn-soft btn-sm" onclick="openTemplateModal()">📋 Master Template</button>
+          <button type="button" class="btn btn-secondary btn-sm mobile-view-toggle" onclick="toggleMobileViewMode()">${mobileTableMode ? "📱 Card View" : "📊 Table View"}</button>
         </div>
         <div class="toolbar-group">
           <span id="toolbar-dirty-badge" class="${isDirty ? "unsaved-badge" : "saved-badge"}">${isDirty ? "Unsaved changes ●" : "Saved ✓"}</span>
@@ -2620,175 +2958,84 @@
 
       // Header Row
       const thead = document.createElement("thead");
-      const trHead = document.createElement("tr");
+      const headTr = document.createElement("tr");
 
-      const thNum = document.createElement("th");
-      thNum.className = "row-num-col";
-      thNum.textContent = "#";
-      trHead.appendChild(thNum);
+      const numTh = document.createElement("th");
+      numTh.className = "row-num-col";
+      numTh.textContent = "#";
+      headTr.appendChild(numTh);
 
       tab.columns.forEach((col, colIdx) => {
         const th = document.createElement("th");
         th.style.width = getColumnWidthPx(col) + "px";
+
         const inner = document.createElement("div");
         inner.className = "th-inner";
-        inner.innerHTML = `<span class="th-title" title="${escapeHtml(col.name)}">${escapeHtml(col.name)}</span>`;
 
-        const mBtn = document.createElement("button");
-        mBtn.type = "button";
-        mBtn.className = "th-menu-btn";
-        mBtn.textContent = "⋮";
-        mBtn.title = "Column Options";
-        mBtn.onclick = () => openColumnActions(colIdx);
-        inner.appendChild(mBtn);
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "th-title";
+        titleSpan.textContent = col.name;
 
+        const menuBtn = document.createElement("button");
+        menuBtn.type = "button";
+        menuBtn.className = "th-menu-btn";
+        menuBtn.textContent = "⋮";
+        menuBtn.title = "Column Options";
+        menuBtn.onclick = () => openColumnMenu(colIdx);
+
+        inner.appendChild(titleSpan);
+        inner.appendChild(menuBtn);
         th.appendChild(inner);
-        trHead.appendChild(th);
+        headTr.appendChild(th);
       });
 
-      const thPhoto = document.createElement("th");
-      thPhoto.className = "photo-col-head";
-      thPhoto.textContent = "Photo";
-      trHead.appendChild(thPhoto);
+      const photoTh = document.createElement("th");
+      photoTh.className = "photo-col-head";
+      photoTh.textContent = "Photo";
+      headTr.appendChild(photoTh);
 
-      const thRowAct = document.createElement("th");
-      thRowAct.className = "row-act-head";
-      thRowAct.textContent = "Row";
-      trHead.appendChild(thRowAct);
+      const actTh = document.createElement("th");
+      actTh.className = "row-act-head";
+      actTh.textContent = "Row";
+      headTr.appendChild(actTh);
 
-      thead.appendChild(trHead);
+      thead.appendChild(headTr);
       table.appendChild(thead);
 
-      // Body Rows
+      // Data Rows
       const tbody = document.createElement("tbody");
       tab.rows.forEach((row, rowIdx) => {
         const tr = document.createElement("tr");
 
-        const tdNum = document.createElement("td");
-        tdNum.className = "row-num-cell";
-        tdNum.textContent = rowIdx + 1;
-        tr.appendChild(tdNum);
+        const numTd = document.createElement("td");
+        numTd.className = "row-num-cell";
+        numTd.textContent = rowIdx + 1;
+        tr.appendChild(numTd);
 
         tab.columns.forEach((col) => {
           const td = document.createElement("td");
-          const val = row.cells[col.id] ?? "";
-          if (!String(val).trim()) td.classList.add("is-empty-cell");
-
-          if (col.type === "amount") {
-            const inp = document.createElement("input");
-            inp.type = "text";
-            inp.inputMode = "decimal";
-            inp.className = "cell-amount-input";
-            inp.placeholder = "0";
-            inp.value = val;
-            inp.oninput = () => {
-              row.cells[col.id] = inp.value;
-              td.classList.toggle("is-empty-cell", !inp.value.trim());
-              setDirty(true);
-            };
-            td.appendChild(inp);
-
-          } else if (col.type === "date") {
-            const inp = document.createElement("input");
-            inp.type = "date";
-            inp.className = "cell-date-input" + (!val ? " is-empty-date" : "");
-            inp.value = val;
-            inp.onchange = () => {
-              row.cells[col.id] = inp.value;
-              inp.classList.toggle("is-empty-date", !inp.value);
-              td.classList.toggle("is-empty-cell", !inp.value);
-              setDirty(true);
-            };
-            td.appendChild(inp);
-
-          } else if (col.type === "mode") {
-            const inp = document.createElement("input");
-            inp.type = "text";
-            inp.setAttribute("list", "payment-modes-datalist");
-            inp.className = "cell-textarea";
-            inp.style.minHeight = "38px";
-            inp.placeholder = "UPI / Cash / Bank...";
-            inp.value = val;
-            inp.oninput = () => {
-              row.cells[col.id] = inp.value;
-              td.classList.toggle("is-empty-cell", !inp.value.trim());
-              setDirty(true);
-            };
-            td.appendChild(inp);
-
-          } else if (col.type === "password") {
-            const wrap = document.createElement("div");
-            wrap.className = "cell-pass-wrap";
-            const inp = document.createElement("input");
-            inp.type = "password";
-            inp.className = "cell-pass-input";
-            inp.placeholder = "••••••";
-            inp.value = val;
-            inp.oninput = () => {
-              row.cells[col.id] = inp.value;
-              td.classList.toggle("is-empty-cell", !inp.value.trim());
-              setDirty(true);
-            };
-
-            const eyeBtn = document.createElement("button");
-            eyeBtn.type = "button";
-            eyeBtn.className = "cell-icon-btn";
-            eyeBtn.textContent = "👁️";
-            eyeBtn.title = "Show / Hide";
-            eyeBtn.onclick = () => {
-              inp.type = inp.type === "password" ? "text" : "password";
-              eyeBtn.textContent = inp.type === "password" ? "👁️" : "🙈";
-            };
-
-            const copyBtn = document.createElement("button");
-            copyBtn.type = "button";
-            copyBtn.className = "cell-icon-btn";
-            copyBtn.textContent = "📋";
-            copyBtn.title = "Copy";
-            copyBtn.onclick = () => copyTextToClipboard(inp.value);
-
-            wrap.appendChild(inp);
-            wrap.appendChild(eyeBtn);
-            wrap.appendChild(copyBtn);
-            td.appendChild(wrap);
-
-          } else {
-            const ta = document.createElement("textarea");
-            ta.rows = 1;
-            ta.className = "cell-textarea";
-            ta.placeholder = "Enter...";
-            ta.value = val;
-            ta.oninput = () => {
-              row.cells[col.id] = ta.value;
-              td.classList.toggle("is-empty-cell", !ta.value.trim());
-              autoGrowTextarea(ta);
-              setDirty(true);
-            };
-            td.appendChild(ta);
-            requestAnimationFrame(() => autoGrowTextarea(ta));
-          }
-
+          createCellInputWidget(col, row, td);
           tr.appendChild(td);
         });
 
         // Photo Attachment Cell
-        const tdPhoto = document.createElement("td");
-        const photoWrap = document.createElement("div");
-        photoWrap.className = "photo-cell-wrap";
+        const photoTd = document.createElement("td");
+        const pWrap = document.createElement("div");
+        pWrap.className = "photo-cell-wrap";
         const pBtn = document.createElement("button");
         pBtn.type = "button";
         pBtn.className = "btn-photo-attach";
         pBtn.dataset.ownerId = row.id;
         pBtn.textContent = "📎 + Photo";
         pBtn.onclick = () => openAttachmentModal(row.id, `${tab.name} — Row ${rowIdx + 1}`);
-        photoWrap.appendChild(pBtn);
-        tdPhoto.appendChild(photoWrap);
-        tr.appendChild(tdPhoto);
+        pWrap.appendChild(pBtn);
+        photoTd.appendChild(pWrap);
+        tr.appendChild(photoTd);
 
-        // Row Actions Cell
-        const tdAct = document.createElement("td");
-        const actWrap = document.createElement("div");
-        actWrap.className = "row-actions-wrap";
+        // Row Reorder / Delete Cell
+        const actTd = document.createElement("td");
+        const aWrap = document.createElement("div");
+        aWrap.className = "row-actions-wrap";
 
         const upBtn = document.createElement("button");
         upBtn.type = "button";
@@ -2811,11 +3058,11 @@
         delBtn.title = "Delete Row";
         delBtn.onclick = () => deleteExcelRow(rowIdx);
 
-        actWrap.appendChild(upBtn);
-        actWrap.appendChild(dnBtn);
-        actWrap.appendChild(delBtn);
-        tdAct.appendChild(actWrap);
-        tr.appendChild(tdAct);
+        aWrap.appendChild(upBtn);
+        aWrap.appendChild(dnBtn);
+        aWrap.appendChild(delBtn);
+        actTd.appendChild(aWrap);
+        tr.appendChild(actTd);
 
         tbody.appendChild(tr);
       });
@@ -2823,6 +3070,75 @@
       table.appendChild(tbody);
       card.appendChild(table);
       body.appendChild(card);
+
+      // Mobile Zero-Scroll Card List
+      const mobileList = document.createElement("div");
+      mobileList.className = "mobile-cards-list";
+      tab.rows.forEach((row, rowIdx) => {
+        const mCard = document.createElement("div");
+        mCard.className = "mobile-entry-card";
+
+        const mHead = document.createElement("div");
+        mHead.className = "mobile-card-header";
+        mHead.innerHTML = `<span class="mobile-card-badge">Row #${rowIdx + 1}</span>`;
+
+        const headRight = document.createElement("div");
+        headRight.style.display = "flex";
+        headRight.style.alignItems = "center";
+        headRight.style.gap = "6px";
+
+        const pBtn = document.createElement("button");
+        pBtn.type = "button";
+        pBtn.className = "btn-photo-attach";
+        pBtn.style.width = "auto";
+        pBtn.dataset.ownerId = row.id;
+        pBtn.textContent = "📎 + Photo";
+        pBtn.onclick = () => openAttachmentModal(row.id, `${tab.name} — Row ${rowIdx + 1}`);
+
+        const upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "row-act-btn";
+        upBtn.textContent = "↑";
+        upBtn.onclick = () => moveExcelRow(rowIdx, -1);
+
+        const dnBtn = document.createElement("button");
+        dnBtn.type = "button";
+        dnBtn.className = "row-act-btn";
+        dnBtn.textContent = "↓";
+        dnBtn.onclick = () => moveExcelRow(rowIdx, 1);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "row-act-btn del";
+        delBtn.textContent = "✕";
+        delBtn.onclick = () => deleteExcelRow(rowIdx);
+
+        headRight.appendChild(pBtn);
+        headRight.appendChild(upBtn);
+        headRight.appendChild(dnBtn);
+        headRight.appendChild(delBtn);
+        mHead.appendChild(headRight);
+        mCard.appendChild(mHead);
+
+        const grid = document.createElement("div");
+        grid.className = "mobile-card-grid";
+        tab.columns.forEach(col => {
+          const fBox = document.createElement("div");
+          fBox.className = "mobile-field-box" + (isWideMobileColumn(col) ? " span-full" : "");
+          const lbl = document.createElement("div");
+          lbl.className = "mobile-field-label";
+          lbl.textContent = col.name;
+          const ctrl = document.createElement("div");
+          ctrl.className = "mobile-field-control";
+          createCellInputWidget(col, row, ctrl);
+          fBox.appendChild(lbl);
+          fBox.appendChild(ctrl);
+          grid.appendChild(fBox);
+        });
+        mCard.appendChild(grid);
+        mobileList.appendChild(mCard);
+      });
+      body.appendChild(mobileList);
 
       updateAttachmentBadges();
     }
@@ -2842,9 +3158,7 @@
       if (!tab) return;
       const target = idx + dir;
       if (target < 0 || target >= tab.rows.length) return;
-      const temp = tab.rows[idx];
-      tab.rows[idx] = tab.rows[target];
-      tab.rows[target] = temp;
+      [tab.rows[idx], tab.rows[target]] = [tab.rows[target], tab.rows[idx]];
       setDirty(true);
       renderWorkspace();
     }
@@ -2853,9 +3167,9 @@
       const tab = getActiveTab(getActiveSection());
       if (!tab) return;
       if (tab.rows.length <= 1) {
-        const cells = {};
-        tab.columns.forEach(c => { cells[c.id] = ""; });
-        tab.rows[0].cells = cells;
+        const emptyCells = {};
+        tab.columns.forEach(c => { emptyCells[c.id] = ""; });
+        tab.rows[0] = { id: tab.rows[0].id, cells: emptyCells };
       } else {
         tab.rows.splice(idx, 1);
       }
@@ -2866,87 +3180,52 @@
     async function addExcelColumnPrompt() {
       const tab = getActiveTab(getActiveSection());
       if (!tab) return;
-      const name = await showAppPrompt("New column heading:", "", "Add Column", "e.g., Remarks, Status...");
-      if (!name || !name.trim()) return;
-      const colType = await openAppDialog({
-        title: "Column Format",
-        message: "Select column format:",
-        mode: "select",
-        okText: "Add Column",
-        choices: [
-          { value: "text", label: "Text" },
-          { value: "amount", label: "Amount" },
-          { value: "date", label: "Date (Calendar)" },
-          { value: "mode", label: "Mode of Payment" },
-          { value: "password", label: "Password (Masked)" }
-        ]
-      });
-      if (!colType) return;
-      const colId = uid("col");
-      tab.columns.push({ id: colId, name: name.trim(), type: colType });
-      tab.rows.forEach(r => { r.cells[colId] = ""; });
+      const colName = await showAppPrompt("Enter new column heading:", "", "Add Column", "e.g., Reference No");
+      if (!colName || !colName.trim()) return;
+      const lower = colName.toLowerCase();
+      let type = "text";
+      if (lower.includes("amount") || lower.includes("price") || lower.includes("rs")) type = "amount";
+      else if (lower.includes("date")) type = "date";
+      else if (lower.includes("mode")) type = "mode";
+      else if (lower.includes("pass") || lower.includes("pin") || lower.includes("secret")) type = "password";
+
+      const newColId = uid("col");
+      tab.columns.push({ id: newColId, name: colName.trim(), type });
+      tab.rows.forEach(r => { r.cells[newColId] = ""; });
       setDirty(true);
       renderWorkspace();
     }
 
-    async function openColumnActions(colIdx) {
+    async function openColumnMenu(colIdx) {
       const tab = getActiveTab(getActiveSection());
-      if (!tab || !tab.columns[colIdx]) return;
-      const col = tab.columns[colIdx];
-      const action = await showAppChoices(
-        `Column "${col.name}" (Type: ${col.type})`,
-        [
-          { value: "rename", label: "✏️ Rename Column" },
-          { value: "type", label: "🔄 Change Column Type" },
-          { value: "left", label: "⬅️ Move Left" },
-          { value: "right", label: "➡️ Move Right" },
-          { value: "delete", label: "🗑️ Delete Column", danger: true }
-        ],
-        "Column Options"
-      );
+      const col = tab?.columns[colIdx];
+      if (!col) return;
+      const action = await openAppDialog({
+        title: `Column: ${col.name}`,
+        message: "Choose an action for this column:",
+        mode: "select",
+        okText: "Apply",
+        choices: [
+          { value: "rename", label: "Rename Column" },
+          { value: "delete", label: "Delete Column" }
+        ]
+      });
       if (action === "rename") {
-        const nextName = await showAppPrompt("Enter new column name:", col.name, "Rename Column");
-        if (nextName && nextName.trim()) {
-          col.name = nextName.trim();
+        const next = await showAppPrompt("New column heading:", col.name, "Rename Column");
+        if (next && next.trim()) {
+          col.name = next.trim();
           setDirty(true);
           renderWorkspace();
         }
-      } else if (action === "type") {
-        const newType = await openAppDialog({
-          title: "Column Type",
-          message: "Select new column type:",
-          mode: "select",
-          okText: "Update",
-          choices: [
-            { value: "text", label: "Text" },
-            { value: "amount", label: "Amount" },
-            { value: "date", label: "Date (Calendar)" },
-            { value: "mode", label: "Mode of Payment" },
-            { value: "password", label: "Password (Masked)" }
-          ]
-        });
-        if (newType) {
-          col.type = newType;
-          setDirty(true);
-          renderWorkspace();
-        }
-      } else if (action === "left" && colIdx > 0) {
-        [tab.columns[colIdx - 1], tab.columns[colIdx]] = [tab.columns[colIdx], tab.columns[colIdx - 1]];
-        setDirty(true);
-        renderWorkspace();
-      } else if (action === "right" && colIdx < tab.columns.length - 1) {
-        [tab.columns[colIdx + 1], tab.columns[colIdx]] = [tab.columns[colIdx], tab.columns[colIdx + 1]];
-        setDirty(true);
-        renderWorkspace();
       } else if (action === "delete") {
         if (tab.columns.length <= 1) {
-          await showAppAlert("At least one column is required.");
+          await showAppAlert("At least one column must remain in the sheet.");
           return;
         }
         const ok = await showAppConfirm(`Delete column "${col.name}" and its data?`, "Delete Column", "Delete", true);
         if (ok) {
           tab.columns.splice(colIdx, 1);
-          tab.rows.forEach(r => { delete r.cells[col.id]; });
+          tab.rows.forEach(r => delete r.cells[col.id]);
           setDirty(true);
           renderWorkspace();
         }
@@ -2960,6 +3239,7 @@
       toolbar.innerHTML = `
         <div class="toolbar-group">
           <button type="button" class="btn btn-primary btn-sm" onclick="addTodoRow()">+ Add Task</button>
+          <button type="button" class="btn btn-secondary btn-sm mobile-view-toggle" onclick="toggleMobileViewMode()">${mobileTableMode ? "📱 Card View" : "📊 Table View"}</button>
         </div>
         <div class="toolbar-group">
           <span id="toolbar-dirty-badge" class="${isDirty ? "unsaved-badge" : "saved-badge"}">${isDirty ? "Unsaved changes ●" : "Saved ✓"}</span>
@@ -2973,13 +3253,11 @@
 
       const table = document.createElement("table");
       table.className = "excel-table";
-      table.style.width = "100%";
-
       table.innerHTML = `
         <thead>
           <tr>
             <th class="todo-check-head">Done</th>
-            <th>Details</th>
+            <th style="width:420px;">Task Details</th>
             <th style="width:140px;">Date</th>
             <th class="row-act-head">Row</th>
           </tr>
@@ -2989,21 +3267,19 @@
       const tbody = document.createElement("tbody");
       tab.rows.forEach((row, idx) => {
         const tr = document.createElement("tr");
-        if (row.done) tr.classList.add("todo-done-row");
+        if (row.done) tr.className = "todo-done-row";
 
-        // Checkbox Cell
-        const tdChk = document.createElement("td");
-        tdChk.className = "todo-check-cell";
+        const chkTd = document.createElement("td");
+        chkTd.className = "todo-check-cell";
         const chk = document.createElement("input");
         chk.type = "checkbox";
         chk.className = "todo-checkbox";
         chk.checked = !!row.done;
-        tdChk.appendChild(chk);
-        tr.appendChild(tdChk);
+        chkTd.appendChild(chk);
+        tr.appendChild(chkTd);
 
-        // Details Cell
-        const tdDet = document.createElement("td");
-        if (!row.details || !row.details.trim()) tdDet.classList.add("is-empty-cell");
+        const detTd = document.createElement("td");
+        if (!row.details || !row.details.trim()) detTd.classList.add("is-empty-cell");
         const ta = document.createElement("textarea");
         ta.rows = 1;
         ta.className = "cell-textarea" + (row.done ? " todo-done-text" : "");
@@ -3011,17 +3287,16 @@
         ta.value = row.details || "";
         ta.oninput = () => {
           row.details = ta.value;
-          tdDet.classList.toggle("is-empty-cell", !ta.value.trim());
+          detTd.classList.toggle("is-empty-cell", !ta.value.trim());
           autoGrowTextarea(ta);
           setDirty(true);
         };
-        tdDet.appendChild(ta);
+        detTd.appendChild(ta);
+        tr.appendChild(detTd);
         requestAnimationFrame(() => autoGrowTextarea(ta));
-        tr.appendChild(tdDet);
 
-        // Date Cell
-        const tdDate = document.createElement("td");
-        if (!row.date) tdDate.classList.add("is-empty-cell");
+        const dtTd = document.createElement("td");
+        if (!row.date) dtTd.classList.add("is-empty-cell");
         const dtInp = document.createElement("input");
         dtInp.type = "date";
         dtInp.className = "cell-date-input" + (!row.date ? " is-empty-date" : "") + (row.done ? " todo-done-text" : "");
@@ -3029,9 +3304,12 @@
         dtInp.onchange = () => {
           row.date = dtInp.value;
           dtInp.classList.toggle("is-empty-date", !dtInp.value);
-          tdDate.classList.toggle("is-empty-cell", !dtInp.value);
+          dtTd.classList.toggle("is-empty-cell", !dtInp.value);
           setDirty(true);
         };
+        dtTd.appendChild(dtInp);
+        tr.appendChild(dtTd);
+
         chk.onchange = () => {
           row.done = chk.checked;
           tr.classList.toggle("todo-done-row", row.done);
@@ -3039,13 +3317,10 @@
           dtInp.classList.toggle("todo-done-text", row.done);
           setDirty(true);
         };
-        tdDate.appendChild(dtInp);
-        tr.appendChild(tdDate);
 
-        // Row Actions Cell
-        const tdAct = document.createElement("td");
-        const actWrap = document.createElement("div");
-        actWrap.className = "row-actions-wrap";
+        const actTd = document.createElement("td");
+        const aWrap = document.createElement("div");
+        aWrap.className = "row-actions-wrap";
 
         const upBtn = document.createElement("button");
         upBtn.type = "button";
@@ -3063,14 +3338,13 @@
         delBtn.type = "button";
         delBtn.className = "row-act-btn del";
         delBtn.textContent = "✕";
-        delBtn.title = "Remove Task";
         delBtn.onclick = () => deleteTodoRow(idx);
 
-        actWrap.appendChild(upBtn);
-        actWrap.appendChild(dnBtn);
-        actWrap.appendChild(delBtn);
-        tdAct.appendChild(actWrap);
-        tr.appendChild(tdAct);
+        aWrap.appendChild(upBtn);
+        aWrap.appendChild(dnBtn);
+        aWrap.appendChild(delBtn);
+        actTd.appendChild(aWrap);
+        tr.appendChild(actTd);
 
         tbody.appendChild(tr);
       });
@@ -3078,6 +3352,108 @@
       table.appendChild(tbody);
       card.appendChild(table);
       body.appendChild(card);
+
+      // Mobile Zero-Scroll To-Do Cards
+      const mobileList = document.createElement("div");
+      mobileList.className = "mobile-cards-list";
+      tab.rows.forEach((row, idx) => {
+        const mCard = document.createElement("div");
+        mCard.className = "mobile-entry-card" + (row.done ? " todo-done-card" : "");
+
+        const mHead = document.createElement("div");
+        mHead.className = "mobile-card-header";
+
+        const leftChk = document.createElement("label");
+        leftChk.style.display = "inline-flex";
+        leftChk.style.alignItems = "center";
+        leftChk.style.gap = "8px";
+        leftChk.style.fontSize = "0.82rem";
+        leftChk.style.fontWeight = "700";
+        leftChk.style.cursor = "pointer";
+
+        const mChk = document.createElement("input");
+        mChk.type = "checkbox";
+        mChk.className = "todo-checkbox";
+        mChk.checked = !!row.done;
+        leftChk.appendChild(mChk);
+        const chkTxt = document.createElement("span");
+        chkTxt.textContent = row.done ? "Completed" : `Task #${idx + 1}`;
+        leftChk.appendChild(chkTxt);
+        mHead.appendChild(leftChk);
+
+        const actWrap = document.createElement("div");
+        actWrap.className = "row-actions-wrap";
+        const upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "row-act-btn";
+        upBtn.textContent = "↑";
+        upBtn.onclick = () => moveTodoRow(idx, -1);
+
+        const dnBtn = document.createElement("button");
+        dnBtn.type = "button";
+        dnBtn.className = "row-act-btn";
+        dnBtn.textContent = "↓";
+        dnBtn.onclick = () => moveTodoRow(idx, 1);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "row-act-btn del";
+        delBtn.textContent = "✕";
+        delBtn.onclick = () => deleteTodoRow(idx);
+
+        actWrap.appendChild(upBtn);
+        actWrap.appendChild(dnBtn);
+        actWrap.appendChild(delBtn);
+        mHead.appendChild(actWrap);
+        mCard.appendChild(mHead);
+
+        const detCtrl = document.createElement("div");
+        detCtrl.className = "mobile-field-control" + (!row.details || !row.details.trim() ? " is-empty-cell" : "");
+        const mTa = document.createElement("textarea");
+        mTa.rows = 1;
+        mTa.className = "cell-textarea" + (row.done ? " todo-done-text" : "");
+        mTa.placeholder = "Write task details...";
+        mTa.value = row.details || "";
+        mTa.oninput = () => {
+          row.details = mTa.value;
+          detCtrl.classList.toggle("is-empty-cell", !mTa.value.trim());
+          autoGrowTextarea(mTa);
+          setDirty(true);
+        };
+        detCtrl.appendChild(mTa);
+        requestAnimationFrame(() => autoGrowTextarea(mTa));
+        mCard.appendChild(detCtrl);
+
+        const dtBox = document.createElement("div");
+        dtBox.className = "mobile-field-box";
+        dtBox.innerHTML = `<div class="mobile-field-label">Date</div>`;
+        const dtCtrl = document.createElement("div");
+        dtCtrl.className = "mobile-field-control" + (!row.date ? " is-empty-cell" : "");
+        const mDt = document.createElement("input");
+        mDt.type = "date";
+        mDt.className = "cell-date-input" + (!row.date ? " is-empty-date" : "") + (row.done ? " todo-done-text" : "");
+        mDt.value = row.date || "";
+        mDt.onchange = () => {
+          row.date = mDt.value;
+          mDt.classList.toggle("is-empty-date", !mDt.value);
+          dtCtrl.classList.toggle("is-empty-cell", !mDt.value);
+          setDirty(true);
+        };
+        mChk.onchange = () => {
+          row.done = mChk.checked;
+          mCard.classList.toggle("todo-done-card", row.done);
+          chkTxt.textContent = row.done ? "Completed" : `Task #${idx + 1}`;
+          mTa.classList.toggle("todo-done-text", row.done);
+          mDt.classList.toggle("todo-done-text", row.done);
+          setDirty(true);
+        };
+        dtCtrl.appendChild(mDt);
+        dtBox.appendChild(dtCtrl);
+        mCard.appendChild(dtBox);
+
+        mobileList.appendChild(mCard);
+      });
+      body.appendChild(mobileList);
     }
 
     function addTodoRow() {
