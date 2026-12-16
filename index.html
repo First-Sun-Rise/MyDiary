@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="My Diary" />
+  <meta name="theme-color" content="#0f172a" />
   <title>My Diary — Offline Personal Workspace</title>
   <style>
     /* ==========================================================================
@@ -49,6 +54,7 @@
 
     html, body {
       height: 100%;
+      height: 100dvh;
       width: 100%;
       font-family: var(--font-sans);
       background-color: var(--bg-app);
@@ -295,6 +301,7 @@
     #app-shell {
       display: flex;
       height: 100%;
+      height: 100dvh;
       width: 100%;
       overflow: hidden;
     }
@@ -688,31 +695,13 @@
       background: #e0e7ff;
     }
 
-    .btn-remove-tab {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 6px 11px;
-      margin-bottom: 4px;
-      margin-left: auto;
-      border-radius: var(--radius-sm);
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--danger);
-      background: var(--danger-soft);
-      border: 1px solid #fecaca;
-      white-space: nowrap;
-    }
-    .btn-remove-tab:hover {
-      background: #fee2e2;
-    }
-
     /* ==========================================================================
        6. WORKSPACE CONTENT (EXCEL GRID, TO-DO, NOTEPAD, SEARCH)
        ========================================================================== */
     #workspace-body {
       flex: 1;
-      overflow: auto;
+      overflow-y: auto;
+      overflow-x: hidden;
       padding: 18px;
       display: flex;
       flex-direction: column;
@@ -764,13 +753,14 @@
       border-radius: var(--radius-lg);
       border: 1px solid var(--border-color);
       box-shadow: var(--shadow-md);
+      width: fit-content;
+      max-width: 100%;
       overflow-x: auto;
       overflow-y: visible;
     }
 
     table.excel-table {
       width: max-content;
-      min-width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
     }
@@ -783,7 +773,7 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
       text-align: left;
-      padding: 10px 10px;
+      padding: 9px 7px;
       border-bottom: 2px solid #cbd5e1;
       border-right: 1px solid var(--border-grid);
       user-select: none;
@@ -791,24 +781,24 @@
     }
 
     table.excel-table th.row-num-col {
-      width: 44px;
+      width: 40px;
       text-align: center;
       color: var(--text-muted);
       background: #f1f5f9;
     }
 
     table.excel-table th.photo-col-head {
-      width: 96px;
+      width: 92px;
       text-align: center;
     }
 
     table.excel-table th.row-act-head {
-      width: 88px;
+      width: 84px;
       text-align: center;
     }
 
     table.excel-table th.todo-check-head {
-      width: 58px;
+      width: 56px;
       text-align: center;
     }
 
@@ -816,7 +806,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 4px;
+      gap: 3px;
     }
 
     .th-title {
@@ -827,7 +817,7 @@
 
     .th-menu-btn {
       color: var(--text-muted);
-      padding: 2px 5px;
+      padding: 2px 3px;
       border-radius: 4px;
       font-size: 0.78rem;
       flex-shrink: 0;
@@ -871,10 +861,11 @@
     .cell-textarea {
       width: 100%;
       min-height: 38px;
-      padding: 8px 10px;
+      padding: 8px 8px;
       border: 2px solid transparent;
       background: transparent;
       font-size: 0.87rem;
+      font-weight: 400;
       line-height: 1.4;
       color: var(--text-main);
       resize: none;
@@ -896,12 +887,13 @@
     .cell-amount-input {
       width: 100%;
       height: 38px;
-      padding: 6px 8px;
+      padding: 6px 7px;
       border: 2px solid transparent;
       background: transparent;
-      font-size: 0.88rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
+      font-family: inherit;
+      font-size: 0.87rem;
+      font-weight: 400;
+      line-height: 1.4;
       text-align: right;
       color: var(--text-main);
       outline: none;
@@ -919,10 +911,10 @@
     .cell-date-input {
       width: 100%;
       height: 38px;
-      padding: 4px 6px;
+      padding: 4px 5px;
       border: 2px solid transparent;
       background: transparent;
-      font-size: 0.8rem;
+      font-size: 0.84rem;
       color: var(--text-main);
       outline: none;
       cursor: pointer;
@@ -1271,17 +1263,6 @@
       background: var(--primary-soft);
     }
 
-    #mobile-save-bar {
-      display: none;
-      padding: 10px 14px;
-      background: var(--bg-surface);
-      border-top: 1px solid var(--border-color);
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
-    }
-
     #toast {
       position: fixed;
       bottom: 22px;
@@ -1313,6 +1294,8 @@
       display: none;
       flex-direction: column;
       gap: 12px;
+      width: 100%;
+      max-width: 100%;
     }
 
     .mobile-entry-card {
@@ -1324,6 +1307,9 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
     }
 
     .mobile-entry-card.todo-done-card {
@@ -1335,6 +1321,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border-color);
     }
@@ -1346,12 +1333,14 @@
       background: var(--primary-soft);
       padding: 2px 8px;
       border-radius: 999px;
+      flex-shrink: 0;
     }
 
     .mobile-card-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 8px;
+      width: 100%;
     }
 
     .mobile-field-box {
@@ -1359,6 +1348,7 @@
       flex-direction: column;
       gap: 3px;
       min-width: 0;
+      max-width: 100%;
     }
 
     .mobile-field-box.span-full {
@@ -1371,6 +1361,9 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .mobile-field-control {
@@ -1378,6 +1371,9 @@
       border-radius: var(--radius-sm);
       background: #ffffff;
       overflow: hidden;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
     }
 
     .mobile-field-control.is-empty-cell {
@@ -1411,7 +1407,7 @@
       }
       .header-left {
         flex: 1;
-        min-width: 180px;
+        min-width: 160px;
       }
       .header-right {
         width: 100%;
@@ -1422,10 +1418,10 @@
         width: auto;
       }
       #workspace-body {
-        padding: 10px;
+        padding: 10px 10px calc(32px + env(safe-area-inset-bottom, 0px));
       }
-      #mobile-save-bar {
-        display: flex;
+      .sheet-toolbar {
+        padding: 10px 12px;
       }
       .type-cards-grid {
         grid-template-columns: 1fr;
@@ -1438,6 +1434,30 @@
       }
       body.mobile-card-mode .mobile-cards-list {
         display: flex;
+      }
+      .excel-card {
+        width: 100%;
+        max-width: 100%;
+        -webkit-overflow-scrolling: touch;
+      }
+      /* Prevent iOS Safari/Edge auto-zoom when tapping inputs */
+      .cell-textarea,
+      .cell-amount-input,
+      .cell-date-input,
+      .cell-pass-input,
+      .notepad-textarea,
+      .form-control,
+      #global-search-input {
+        font-size: 16px !important;
+      }
+      .cell-date-input {
+        -webkit-appearance: none;
+        appearance: none;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        padding: 4px 6px;
       }
     }
   </style>
@@ -1597,12 +1617,6 @@
 
       <!-- DYNAMIC WORKSPACE BODY -->
       <div id="workspace-body"></div>
-
-      <!-- MOBILE STICKY SAVE BAR -->
-      <div id="mobile-save-bar">
-        <span id="mobile-dirty-label" style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">All changes saved</span>
-        <button type="button" id="mobile-save-btn" class="btn btn-save-clean btn-sm" onclick="saveCurrentChanges()">Saved ✓</button>
-      </div>
     </main>
   </div>
 
@@ -2276,40 +2290,13 @@
     function setDirty(flag) {
       isDirty = flag;
       const headerBtn = document.getElementById("header-save-btn");
-      const mobileBtn = document.getElementById("mobile-save-btn");
-      const mobileLbl = document.getElementById("mobile-dirty-label");
-      const toolbarBadge = document.getElementById("toolbar-dirty-badge");
 
       if (isDirty) {
         headerBtn.textContent = "Save Changes ●";
         headerBtn.className = "btn btn-save-dirty";
-        if (mobileBtn) {
-          mobileBtn.textContent = "Save Changes ●";
-          mobileBtn.className = "btn btn-save-dirty btn-sm";
-        }
-        if (mobileLbl) {
-          mobileLbl.textContent = "Unsaved changes";
-          mobileLbl.style.color = "var(--warning)";
-        }
-        if (toolbarBadge) {
-          toolbarBadge.textContent = "Unsaved changes ●";
-          toolbarBadge.className = "unsaved-badge";
-        }
       } else {
         headerBtn.textContent = "Saved ✓";
         headerBtn.className = "btn btn-save-clean";
-        if (mobileBtn) {
-          mobileBtn.textContent = "Saved ✓";
-          mobileBtn.className = "btn btn-save-clean btn-sm";
-        }
-        if (mobileLbl) {
-          mobileLbl.textContent = "All changes saved";
-          mobileLbl.style.color = "var(--text-muted)";
-        }
-        if (toolbarBadge) {
-          toolbarBadge.textContent = "Saved ✓";
-          toolbarBadge.className = "saved-badge";
-        }
       }
     }
 
@@ -2648,16 +2635,6 @@
       addTabBtn.textContent = "+ New Tab";
       addTabBtn.onclick = createNewTabInSection;
       bar.appendChild(addTabBtn);
-
-      if (sec.tabs.length > 0) {
-        const removeTabBtn = document.createElement("button");
-        removeTabBtn.type = "button";
-        removeTabBtn.className = "btn-remove-tab";
-        removeTabBtn.textContent = "🗑️ Remove Tab";
-        removeTabBtn.title = "Remove a tab from this section";
-        removeTabBtn.onclick = openRemoveTabDialog;
-        bar.appendChild(removeTabBtn);
-      }
     }
 
     async function createNewTabInSection() {
@@ -2770,14 +2747,86 @@
     /* ==========================================================================
        4. RENDER WORKSPACES (EXCEL, TO-DO, NOTEPAD)
        ========================================================================== */
-    function getColumnWidthPx(col) {
+    let _textMeasureCanvas = null;
+    function measureTextPx(text, font) {
+      if (!_textMeasureCanvas) {
+        _textMeasureCanvas = document.createElement("canvas");
+      }
+      const ctx = _textMeasureCanvas.getContext("2d");
+      ctx.font = font;
+      return ctx.measureText(String(text || "")).width;
+    }
+
+    function getColumnWidthPx(col, rows = []) {
       const lower = (col.name || "").toLowerCase();
-      if (col.type === "amount" || lower.includes("amount")) return 108;
-      if (col.type === "date" || lower.includes("date")) return 132;
-      if (col.type === "mode" || lower.includes("mode")) return 178;
-      if (lower.includes("comment") || lower.includes("remark") || lower.includes("note")) return 340;
-      if (col.type === "password" || lower.includes("pass")) return 175;
-      return 190;
+      const headerFont = '700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+      const bodyFont = '400 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+      const monoFont = '400 13.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
+      // Measure header width + compact padding + column menu button (⋮)
+      const headerWidth = measureTextPx((col.name || "").toUpperCase(), headerFont) + 33;
+
+      if (col.type === "date" || lower.includes("date")) {
+        return Math.max(118, Math.ceil(headerWidth));
+      }
+
+      // Measure widest cell entry in this column (matching Excel AutoFit)
+      let maxCellWidth = 0;
+      (rows || []).forEach(r => {
+        const raw = String((r.cells && r.cells[col.id]) || "");
+        if (!raw.trim()) return;
+        const lines = raw.split("\n");
+        lines.forEach(line => {
+          let w = 0;
+          if (col.type === "password" || lower.includes("pass")) {
+            w = measureTextPx(line, monoFont) + 66;
+          } else if (col.type === "amount" || lower.includes("amount")) {
+            w = measureTextPx(line, bodyFont) + 20;
+          } else {
+            w = measureTextPx(line, bodyFont) + 22;
+          }
+          if (w > maxCellWidth) maxCellWidth = w;
+        });
+      });
+
+      if (col.type === "amount" || lower.includes("amount")) {
+        const sixDigitBaseline = measureTextPx("888888", bodyFont) + 20;
+        const amountMin = Math.max(sixDigitBaseline, headerWidth);
+        return Math.min(220, Math.ceil(Math.max(amountMin, maxCellWidth)));
+      }
+
+      const contentWidth = Math.ceil(Math.max(headerWidth, maxCellWidth));
+
+      if (col.type === "password" || lower.includes("pass")) {
+        return Math.min(260, Math.max(105, contentWidth));
+      }
+      if (col.type === "mode" || lower.includes("mode")) {
+        return Math.min(240, Math.max(88, contentWidth));
+      }
+      return Math.min(340, Math.max(76, contentWidth));
+    }
+
+    function refreshExcelColumnWidth(tab, col) {
+      if (!tab || !col) return;
+      const th = document.querySelector(`th[data-col-id="${col.id}"]`);
+      if (th) {
+        th.style.width = getColumnWidthPx(col, tab.rows) + "px";
+      }
+    }
+
+    function getTodoDetailsWidthPx(rows = []) {
+      const headerFont = '700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+      const bodyFont = '400 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+      let maxW = measureTextPx("TASK DETAILS", headerFont) + 32;
+      (rows || []).forEach(r => {
+        const raw = String(r.details || "");
+        if (!raw.trim()) return;
+        raw.split("\n").forEach(line => {
+          const w = measureTextPx(line, bodyFont) + 24;
+          if (w > maxW) maxW = w;
+        });
+      });
+      return Math.min(480, Math.max(240, Math.ceil(maxW)));
     }
 
     function autoGrowTextarea(el) {
@@ -2795,6 +2844,8 @@
       const lower = (col.name || "").toLowerCase();
       return (
         col.type === "password" ||
+        col.type === "mode" ||
+        lower.includes("mode") ||
         lower.includes("comment") ||
         lower.includes("remark") ||
         lower.includes("note") ||
@@ -2805,7 +2856,7 @@
       );
     }
 
-    function createCellInputWidget(col, row, containerEl) {
+    function createCellInputWidget(col, row, containerEl, tab = null) {
       const val = row.cells[col.id] ?? "";
       if (!String(val).trim()) containerEl.classList.add("is-empty-cell");
 
@@ -2819,6 +2870,7 @@
         inp.oninput = () => {
           row.cells[col.id] = inp.value;
           containerEl.classList.toggle("is-empty-cell", !inp.value.trim());
+          refreshExcelColumnWidth(tab, col);
           setDirty(true);
         };
         containerEl.appendChild(inp);
@@ -2845,6 +2897,7 @@
         inp.oninput = () => {
           row.cells[col.id] = inp.value;
           containerEl.classList.toggle("is-empty-cell", !inp.value.trim());
+          refreshExcelColumnWidth(tab, col);
           setDirty(true);
         };
         containerEl.appendChild(inp);
@@ -2859,6 +2912,7 @@
         inp.oninput = () => {
           row.cells[col.id] = inp.value;
           containerEl.classList.toggle("is-empty-cell", !inp.value.trim());
+          refreshExcelColumnWidth(tab, col);
           setDirty(true);
         };
 
@@ -2892,6 +2946,7 @@
         ta.oninput = () => {
           row.cells[col.id] = ta.value;
           containerEl.classList.toggle("is-empty-cell", !ta.value.trim());
+          refreshExcelColumnWidth(tab, col);
           autoGrowTextarea(ta);
           setDirty(true);
         };
@@ -2944,8 +2999,7 @@
           <button type="button" class="btn btn-secondary btn-sm mobile-view-toggle" onclick="toggleMobileViewMode()">${mobileTableMode ? "📱 Card View" : "📊 Table View"}</button>
         </div>
         <div class="toolbar-group">
-          <span id="toolbar-dirty-badge" class="${isDirty ? "unsaved-badge" : "saved-badge"}">${isDirty ? "Unsaved changes ●" : "Saved ✓"}</span>
-          <button type="button" class="btn ${isDirty ? "btn-save-dirty" : "btn-save-clean"} btn-sm" onclick="saveCurrentChanges()">Save Changes</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="openRemoveTabDialog()" title="Remove a tab from this section">🗑️ Remove Tab</button>
         </div>
       `;
       body.appendChild(toolbar);
@@ -2967,7 +3021,8 @@
 
       tab.columns.forEach((col, colIdx) => {
         const th = document.createElement("th");
-        th.style.width = getColumnWidthPx(col) + "px";
+        th.dataset.colId = col.id;
+        th.style.width = getColumnWidthPx(col, tab.rows) + "px";
 
         const inner = document.createElement("div");
         inner.className = "th-inner";
@@ -3014,7 +3069,7 @@
 
         tab.columns.forEach((col) => {
           const td = document.createElement("td");
-          createCellInputWidget(col, row, td);
+          createCellInputWidget(col, row, td, tab);
           tr.appendChild(td);
         });
 
@@ -3130,7 +3185,7 @@
           lbl.textContent = col.name;
           const ctrl = document.createElement("div");
           ctrl.className = "mobile-field-control";
-          createCellInputWidget(col, row, ctrl);
+          createCellInputWidget(col, row, ctrl, tab);
           fBox.appendChild(lbl);
           fBox.appendChild(ctrl);
           grid.appendChild(fBox);
@@ -3242,8 +3297,7 @@
           <button type="button" class="btn btn-secondary btn-sm mobile-view-toggle" onclick="toggleMobileViewMode()">${mobileTableMode ? "📱 Card View" : "📊 Table View"}</button>
         </div>
         <div class="toolbar-group">
-          <span id="toolbar-dirty-badge" class="${isDirty ? "unsaved-badge" : "saved-badge"}">${isDirty ? "Unsaved changes ●" : "Saved ✓"}</span>
-          <button type="button" class="btn ${isDirty ? "btn-save-dirty" : "btn-save-clean"} btn-sm" onclick="saveCurrentChanges()">Save Changes</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="openRemoveTabDialog()" title="Remove a tab from this section">🗑️ Remove Tab</button>
         </div>
       `;
       body.appendChild(toolbar);
@@ -3257,8 +3311,8 @@
         <thead>
           <tr>
             <th class="todo-check-head">Done</th>
-            <th style="width:420px;">Task Details</th>
-            <th style="width:140px;">Date</th>
+            <th id="todo-details-th" style="width:${getTodoDetailsWidthPx(tab.rows)}px;">Task Details</th>
+            <th style="width:132px;">Date</th>
             <th class="row-act-head">Row</th>
           </tr>
         </thead>
@@ -3288,6 +3342,8 @@
         ta.oninput = () => {
           row.details = ta.value;
           detTd.classList.toggle("is-empty-cell", !ta.value.trim());
+          const todoTh = document.getElementById("todo-details-th");
+          if (todoTh) todoTh.style.width = getTodoDetailsWidthPx(tab.rows) + "px";
           autoGrowTextarea(ta);
           setDirty(true);
         };
@@ -3497,8 +3553,7 @@
           <button type="button" class="btn btn-secondary btn-sm" onclick="changeNotepadFontSize('lg')">A+</button>
         </div>
         <div class="toolbar-group">
-          <span id="toolbar-dirty-badge" class="${isDirty ? "unsaved-badge" : "saved-badge"}">${isDirty ? "Unsaved changes ●" : "Saved ✓"}</span>
-          <button type="button" class="btn ${isDirty ? "btn-save-dirty" : "btn-save-clean"} btn-sm" onclick="saveCurrentChanges()">Save Changes</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="openRemoveTabDialog()" title="Remove a tab from this section">🗑️ Remove Tab</button>
         </div>
       `;
       body.appendChild(toolbar);
