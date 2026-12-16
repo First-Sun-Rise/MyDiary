@@ -1630,9 +1630,8 @@
       const monthTabName = getCurrentMonthTabName();
       const yearTabName = getCurrentYearTabName();
 
-      // 1. Account Book
+      // 1. Account Book (Tab = Person Name; no separate Name column)
       const accCols = [
-        { id: "c_acc_name", name: "Name", type: "text" },
         { id: "c_acc_diye", name: "Amount Diye", type: "amount" },
         { id: "c_acc_liye", name: "Amount Liye", type: "amount" },
         { id: "c_acc_date", name: "Date", type: "date" },
@@ -1696,7 +1695,7 @@
             tabs: [
               {
                 id: accTabId,
-                name: monthTabName,
+                name: "Person 1",
                 columns: accCols,
                 rows: [
                   createEmptyExcelRow(accCols),
@@ -1807,6 +1806,36 @@
           sec.fixed = true;
         }
       });
+
+      // Ensure Account Book uses person tabs without an empty Name column
+      const accSec = state.sections.find(s => s.id === "sec_account");
+      if (accSec && Array.isArray(accSec.tabs)) {
+        accSec.tabs.forEach(tab => {
+          if (Array.isArray(tab.columns) && tab.columns.length > 1) {
+            const nameColIdx = tab.columns.findIndex(
+              c => c.id === "c_acc_name" || (c.name || "").trim().toLowerCase() === "name"
+            );
+            if (nameColIdx >= 0) {
+              const nameColId = tab.columns[nameColIdx].id;
+              const hasAnyNameData = (tab.rows || []).some(
+                r => r.cells && String(r.cells[nameColId] || "").trim() !== ""
+              );
+              if (!hasAnyNameData) {
+                tab.columns.splice(nameColIdx, 1);
+                (tab.rows || []).forEach(r => {
+                  if (r.cells) delete r.cells[nameColId];
+                });
+              }
+            }
+          }
+        });
+        if (accSec.tabs.length === 1) {
+          const firstTab = accSec.tabs[0];
+          if (/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4}$/.test((firstTab.name || "").trim())) {
+            firstTab.name = "Person 1";
+          }
+        }
+      }
 
       // Ensure Yearly Expenses exists
       if (!state.sections.some(s => s.id === "sec_yearly")) {
@@ -3601,9 +3630,15 @@
     function promptAddTab() {
       const sec = getActiveSection();
       if (!sec) return;
-      const defaultSuggestion = sec.id === "sec_yearly" ? String(new Date().getFullYear() + 1) : getCurrentMonthTabName();
+      const isAccountBook = sec.id === "sec_account";
+      const dialogTitle = isAccountBook ? "Add Person Account" : "Create New Tab";
+      const fieldLabel = isAccountBook ? "Person Name" : "Tab Name";
+      const fieldPlaceholder = isAccountBook ? "e.g., Rahul, Amit, Mom" : "e.g., Jan 2027 or 2027";
+      const defaultSuggestion = isAccountBook
+        ? "Person " + ((sec.tabs ? sec.tabs.length : 0) + 1)
+        : (sec.id === "sec_yearly" ? String(new Date().getFullYear() + 1) : getCurrentMonthTabName());
 
-      openPromptDialog("Create New Tab", "Tab Name", "e.g., Jan 2027 or 2027", defaultSuggestion, (tabName) => {
+      openPromptDialog(dialogTitle, fieldLabel, fieldPlaceholder, defaultSuggestion, (tabName) => {
         const clean = tabName.trim();
         if (!clean) return;
         const newTabId = uid("tab");
@@ -3612,13 +3647,21 @@
           const refTab = getActiveTab(sec);
           const cols = refTab
             ? refTab.columns.map(c => ({ id: uid("col"), name: c.name, type: c.type }))
-            : [
-                { id: uid("col"), name: "Details", type: "text" },
-                { id: uid("col"), name: "Amount", type: "amount" },
-                { id: uid("col"), name: "Date", type: "date" },
-                { id: uid("col"), name: "Mode of Payment", type: "mode" },
-                { id: uid("col"), name: "Comment", type: "text" }
-              ];
+            : (isAccountBook
+                ? [
+                    { id: uid("col"), name: "Amount Diye", type: "amount" },
+                    { id: uid("col"), name: "Amount Liye", type: "amount" },
+                    { id: uid("col"), name: "Date", type: "date" },
+                    { id: uid("col"), name: "Mode of Payment", type: "mode" },
+                    { id: uid("col"), name: "Comment", type: "text" }
+                  ]
+                : [
+                    { id: uid("col"), name: "Details", type: "text" },
+                    { id: uid("col"), name: "Amount", type: "amount" },
+                    { id: uid("col"), name: "Date", type: "date" },
+                    { id: uid("col"), name: "Mode of Payment", type: "mode" },
+                    { id: uid("col"), name: "Comment", type: "text" }
+                  ]);
           const tplRows = Array.isArray(sec.masterTemplate) && sec.masterTemplate.length > 0
             ? sec.masterTemplate.map(label => createEmptyExcelRow(cols, label))
             : [createEmptyExcelRow(cols), createEmptyExcelRow(cols)];
