@@ -416,9 +416,9 @@
       border-radius: 18px; padding: 24px 20px; text-align: center; box-shadow: var(--shadow-md);
     }
 
-    /* Modals */
+    /* Modals — z-index higher than lock-overlay so recovery dialogs & prompts show cleanly */
     .modal-backdrop {
-      position: fixed; inset: 0; z-index: 150; background: rgba(15, 23, 42, 0.56);
+      position: fixed; inset: 0; z-index: 220; background: rgba(15, 23, 42, 0.56);
       display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto;
     }
     .modal-card {
@@ -439,7 +439,7 @@
 
     /* Dropdown Menu */
     .menu-popover {
-      position: fixed; z-index: 180; min-width: 195px; background: var(--surface);
+      position: fixed; z-index: 240; min-width: 195px; background: var(--surface);
       border: 1px solid var(--border); border-radius: 12px; padding: 6px;
       box-shadow: var(--shadow-lg);
     }
@@ -1408,9 +1408,10 @@
             </div>
             <div id="recoveryPanel" class="hidden" style="margin-top:12px;padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);text-align:left;">
               <div class="small fw-700" style="margin-bottom:8px;">Recovery Options</div>
+              <button class="btn btn-primary btn-block btn-sm" id="btnLockDriveRestore" style="margin-bottom:6px;">☁️ Restore from Google Drive</button>
               <button class="btn btn-soft btn-block btn-sm" id="btnLockRestoreJson" style="margin-bottom:6px;">📁 Restore From Backup (.json)</button>
               <button class="btn btn-danger btn-block btn-sm" id="btnLockEraseReset">🗑️ Erase Local Data & Reset</button>
-              <p class="tiny muted" style="margin:8px 0 0;">Erasing local data never deletes your Google Drive backups. Sign in after reset to pull your latest sync.</p>
+              <p class="tiny muted" style="margin:8px 0 0;">Restoring from Recovery resets the old Main Diary PIN so you can set a new one. Erasing local data never deletes your Google Drive backups.</p>
             </div>
           </div>
         `;
@@ -1434,6 +1435,7 @@
         document.getElementById("btnForgotMainPin").onclick = () => {
           document.getElementById("recoveryPanel").classList.toggle("hidden");
         };
+        document.getElementById("btnLockDriveRestore").onclick = () => showBackupModal();
         document.getElementById("btnLockRestoreJson").onclick = () => triggerLocalJsonRestore();
         document.getElementById("btnLockEraseReset").onclick = () => confirmEraseAndReset();
         return;
@@ -1767,6 +1769,7 @@
     function refreshBackupStrips() {
       const age = getBackupAgeInfo();
       document.querySelectorAll(".backup-status-strip").forEach(el => {
+        if (el.hasAttribute("data-static-banner")) return;
         el.className = `backup-status-strip lvl-${age.level}`;
         el.innerHTML = buildBackupStripInnerHtml();
       });
@@ -1791,6 +1794,12 @@
       if (isMainLocked() || (!appState.pinHash && !appState.pinSetupPrompted)) {
         renderLockScreen();
         return;
+      }
+
+      const lockOv = document.getElementById("lockOverlay");
+      if (lockOv && !lockOv.classList.contains("hidden")) {
+        lockOv.classList.add("hidden");
+        lockOv.innerHTML = "";
       }
 
       const sidebar = document.getElementById("sidebar");
@@ -2568,7 +2577,6 @@
       const tableBar = document.getElementById("noteTableBar");
 
       const saveNote = () => {
-        // Persist checkbox checked attribute into HTML
         editor.querySelectorAll('input[type="checkbox"]').forEach(cb => {
           if (cb.checked) cb.setAttribute("checked", "checked");
           else cb.removeAttribute("checked");
@@ -4088,7 +4096,6 @@
         try {
           obj = await decryptJsonObject(obj, pw);
         } catch (e) {
-          // Retry once by prompting explicitly if preset box had wrong value
           if (presetPw) {
             const retryPw = await showPromptPasswordModal("Incorrect Password — Try Again", "That password didn't match this file. Enter the AES-256 password:");
             if (retryPw == null) return null;
@@ -4104,14 +4111,26 @@
     }
 
     async function applyRestoredPayload(payload, opts) {
+      const wasLocked = !isMainAppUnlocked && !!(appState && appState.pinHash);
+      const usageBefore = await computeStorageUsage();
+      const wasBlankBefore = isStateMeaningfullyEmpty(appState, usageBefore.photoCount);
+      const incomingHadPin = !!(payload && payload.state && payload.state.pinHash);
+
       driveRuntime.pulling = true;
       try {
         await replaceAllAttachmentsMap(payload.attachments || {});
         appState = normalizeState(payload.state);
+        if (wasLocked) {
+          appState.pinHash = null;
+          appState.pinSetupPrompted = true;
+          appState.updatedAt = new Date().toISOString();
+        }
         if (opts && opts.fromDrive) {
           appState.lastBackupAt = new Date().toISOString();
           driveMeta.lastSyncedAt = appState.lastBackupAt;
-          driveMeta.lastSyncedLocalUpdatedAt = appState.updatedAt;
+          if (!wasLocked) {
+            driveMeta.lastSyncedLocalUpdatedAt = appState.updatedAt;
+          }
           if (opts.driveModifiedTime) driveMeta.lastDriveModifiedTime = opts.driveModifiedTime;
           saveDriveMeta();
         }
@@ -4124,6 +4143,37 @@
         renderAll();
       } finally {
         driveRuntime.pulling = false;
+      }
+
+      if (wasLocked) {
+        closeModal();
+        if (incomingHadPin) {
+          setTimeout(() => {
+            showChangeMainPinModal();
+            showToast("Data restored & old PIN cleared! Set a new PIN, then tap Sync Now.");
+          }, 120);
+        }
+      } else if (wasBlankBefore && incomingHadPin && opts && opts.fromDrive) {
+        setTimeout(() => {
+          openModal({
+            title: "🔐 Backup PIN Detected",
+            bodyHtml: `<p class="small" style="margin:0;">This Google Drive backup includes a saved Main Diary PIN. If you updated the app or forgot the old PIN, choose <strong>Reset PIN (Set New)</strong> so you won't get locked out on refresh.</p>`,
+            footHtml: `
+              <button class="btn" id="btnKeepRestoredPin">Keep Backup PIN</button>
+              <button class="btn btn-primary" id="btnResetRestoredPin">Reset PIN (Set New)</button>
+            `,
+            onMount: () => {
+              document.getElementById("btnKeepRestoredPin").onclick = () => closeModal();
+              document.getElementById("btnResetRestoredPin").onclick = () => {
+                appState.pinHash = null;
+                appState.pinSetupPrompted = true;
+                saveStateToStorage(appState, true);
+                closeModal();
+                showChangeMainPinModal();
+              };
+            }
+          });
+        }, 120);
       }
     }
 
@@ -4162,7 +4212,7 @@
         const unpacked = await unpackBackupObject(parsed);
         if (!unpacked) return;
         await applyRestoredPayload(unpacked, { fromDrive: false });
-        closeModal();
+        if (isMainAppUnlocked) closeModal();
         showToast("Backup restored successfully ✓");
       } catch (e) {
         showToast("Restore failed: " + (e.message || e));
@@ -4435,7 +4485,6 @@
         const pw = getBackupModalPasswordValue();
         const built = await buildFullBackupPayload(pw);
         const existing = await findDriveSyncFile(folderId);
-        // Blank-browser safety guard
         const usage = await computeStorageUsage();
         if (existing && isStateMeaningfullyEmpty(appState, usage.photoCount)) {
           throw new Error("Safety guard blocked overwrite: this browser looks blank while Drive has a backup. Use Pull Drive → Local instead.");
@@ -4771,10 +4820,14 @@
 
     function showBackupModal() {
       const age = getBackupAgeInfo();
+      const recoveryBanner = (!isMainAppUnlocked && appState.pinHash)
+        ? `<div class="backup-status-strip lvl-warn" data-static-banner="1" style="cursor:default;margin-bottom:10px;"><div>🔑 <strong>PIN Recovery Mode:</strong> Sign in below and tap <strong>Pull Drive → Local</strong> (or Restore a snapshot) to unlock your data & reset the old PIN.</div></div>`
+        : "";
       openModal({
         title: "💾 Backup, Encryption & Drive Sync",
         wide: true,
         bodyHtml: `
+          ${recoveryBanner}
           <div class="backup-status-strip lvl-${age.level}" style="cursor:default;">
             ${buildBackupStripInnerHtml()}
           </div>
