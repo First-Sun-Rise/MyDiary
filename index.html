@@ -7779,7 +7779,19 @@
           callback: async resp => {
             filePickerOrAuthOpenUntil = 0;
             if (!resp || resp.error || !resp.access_token) {
-              setDriveStatus("Sign-in cancelled");
+              setDriveStatus(resp && resp.error ? `Sign-in failed: ${resp.error_description || resp.error}` : "Sign-in cancelled");
+              return;
+            }
+            // Ensure the user actually granted the drive.file permission on the consent screen
+            const hasDriveScope = (window.google && google.accounts && google.accounts.oauth2 && typeof google.accounts.oauth2.hasGrantedAllScopes === "function")
+              ? google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)
+              : (!resp.scope || String(resp.scope).includes("drive.file"));
+            if (!hasDriveScope) {
+              driveMeta.lastSyncEmail = "";
+              saveDriveMeta();
+              setDriveStatus("Drive permission not granted — click Sign in and tick the Google Drive access checkbox.");
+              refreshDrivePanelUI();
+              showToast("Please tick the Google Drive permission checkbox to connect.");
               return;
             }
             driveRuntime.token = resp.access_token;
@@ -7812,19 +7824,30 @@
       }
     }
 
-    function signOutGoogleDrive() {
-      if (driveRuntime.token && window.google && window.google.accounts && window.google.accounts.oauth2) {
-        try { google.accounts.oauth2.revoke(driveRuntime.token, () => {}); } catch (e) {}
+    function formatDriveApiError(status, rawText) {
+      let msg = "";
+      let reason = "";
+      try {
+        const parsed = JSON.parse(rawText || "{}");
+        if (parsed && parsed.error) {
+          msg = String(parsed.error.message || "");
+          if (Array.isArray(parsed.error.errors) && parsed.error.errors[0]) {
+            reason = String(parsed.error.errors[0].reason || "");
+          }
+        }
+      } catch (e) {}
+      const low = (msg + " " + reason).toLowerCase();
+      if (reason === "accessNotConfigured" || low.includes("has not been used in project") || low.includes("is disabled")) {
+        return "Google Drive API is disabled in your Cloud project. Open APIs & Services → Library → Google Drive API → Enable, wait 1 min, and retry.";
       }
-      driveRuntime.token = null;
-      driveRuntime.tokenExpiresAt = 0;
-      driveRuntime.userEmail = "";
-      driveRuntime.sessionEncPassword = "";
-      driveRuntime.snapshots = [];
-      setDriveStatus("Disconnected");
-      refreshDrivePanelUI();
-      populateBackupStatusStrip("home-backup-strip");
-      showToast("Google Drive disconnected");
+      if (reason === "insufficientPermissions" || low.includes("insufficient authentication scopes") || low.includes("insufficientpermissions")) {
+        return "Drive permission missing. Sign Out, sign in again, and tick the Google Drive access checkbox.";
+      }
+      if (reason === "storageQuotaExceeded" || low.includes("quota exceeded")) {
+        return "Google Drive storage is full.";
+      }
+      if (msg) return `Drive error (${status}): ${msg}`;
+      return `Drive API error (${status})${rawText ? ": " + String(rawText).slice(0, 140) : ""}`;
     }
 
     async function driveApiFetch(url, options) {
@@ -7842,7 +7865,7 @@
       }
       if (!res.ok) {
         const errTxt = await res.text().catch(() => "");
-        throw new Error(`Drive API error (${res.status}): ${errTxt.slice(0, 120)}`);
+        throw new Error(formatDriveApiError(res.status, errTxt));
       }
       if (res.status === 204) return null;
       const ct = res.headers.get("content-type") || "";
@@ -7925,7 +7948,10 @@
         },
         body: JSON.stringify(metadata)
       });
-      if (!initRes.ok) throw new Error(`Resumable upload init failed (${initRes.status})`);
+      if (!initRes.ok) {
+        const initErr = await initRes.text().catch(() => "");
+        throw new Error(formatDriveApiError(initRes.status, initErr));
+      }
       const loc = initRes.headers.get("Location");
       if (!loc) throw new Error("Upload session URL missing.");
       const putRes = await fetch(loc, {
@@ -7933,7 +7959,10 @@
         headers: { "Content-Type": "application/json" },
         body: jsonString
       });
-      if (!putRes.ok) throw new Error(`Resumable upload failed (${putRes.status})`);
+      if (!putRes.ok) {
+        const putErr = await putRes.text().catch(() => "");
+        throw new Error(formatDriveApiError(putRes.status, putErr));
+      }
       return putRes.json();
     }
 
@@ -8076,7 +8105,7 @@
         populateBackupStatusStrip("home-backup-strip");
         if (!silent) showToast("Pushed latest data + photos to Google Drive ✓");
       } catch (err) {
-        setDriveStatus("Sync upload failed");
+        setDriveStatus(`Sync upload failed: ${err && err.message ? err.message : "Unknown error"}`);
         if (!silent) showToast(err.message || "Drive upload failed.");
       } finally {
         driveRuntime.busy = false;
@@ -8114,7 +8143,7 @@
           showToast("Synced latest data + photos from Drive ✓");
         });
       } catch (err) {
-        setDriveStatus("Pull failed");
+        setDriveStatus(`Pull failed: ${err && err.message ? err.message : "Unknown error"}`);
         if (!silent) showToast(err.message || "Could not download from Drive.");
       } finally {
         driveRuntime.busy = false;
@@ -8169,8 +8198,9 @@
         if (!silent) showToast("Already up to date with Google Drive ✓");
       } catch (err) {
         driveRuntime.busy = false;
-        setDriveStatus("Check failed");
-        if (!silent) showToast(err.message || "Could not check Google Drive.");
+        const reason = err && err.message ? err.message : "Unknown error";
+        setDriveStatus(`Check failed: ${reason}`);
+        if (!silent) showToast(reason);
       }
     }
 
@@ -8203,7 +8233,7 @@
           populateBackupStatusStrip("modal-backup-strip");
           showToast(`Saved "${fileName}" to Google Drive ✓`);
         } catch (err) {
-          setDriveStatus("Snapshot failed");
+          setDriveStatus(`Snapshot failed: ${err && err.message ? err.message : "Unknown error"}`);
           showToast(err.message || "Could not save snapshot.");
         } finally {
           driveRuntime.busy = false;
@@ -8282,6 +8312,27 @@
       }, true);
     }
 
+    function signOutGoogleDrive() {
+      const tok = driveRuntime.token;
+      clearTimeout(driveRuntime.syncTimer);
+      driveRuntime.token = null;
+      driveRuntime.tokenExpiresAt = 0;
+      driveRuntime.userEmail = "";
+      driveRuntime.snapshots = [];
+      driveRuntime.sessionEncPassword = "";
+      driveMeta.lastSyncEmail = "";
+      saveDriveMeta();
+      try {
+        if (tok && window.google && google.accounts && google.accounts.oauth2 && typeof google.accounts.oauth2.revoke === "function") {
+          google.accounts.oauth2.revoke(tok, () => {});
+        }
+      } catch (e) {}
+      setDriveStatus("Signed out");
+      refreshDrivePanelUI();
+      populateBackupStatusStrip("home-backup-strip");
+      showToast("Signed out of Google Drive");
+    }
+
     function saveDriveClientIdInput() {
       const val = (document.getElementById("drive-client-id-inp")?.value || "").trim();
       driveMeta.clientId = val;
@@ -8310,7 +8361,7 @@
           <span>☁️ Google Drive Sync &amp; Backups</span>
           <span class="drive-status-pill ${connected ? "connected" : ""}">${connected ? "Connected" : "Offline"}</span>
         </h4>
-        <div id="drive-status-text" style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(driveRuntime.statusText)}</div>
+        <div id="drive-status-text" style="font-size:0.75rem;color:var(--text-muted);line-height:1.4;word-break:break-word;">${escapeHtml(driveRuntime.statusText)}</div>
         ${!connected ? `
           <div>
             <label class="form-label" style="font-size:0.73rem;">Google OAuth Client ID (1-time setup)</label>
