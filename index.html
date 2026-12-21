@@ -2852,6 +2852,18 @@
           driveRuntime.tokenExpiresAt = Date.now() + ((Number(resp.expires_in) || 3500) * 1000);
           driveRuntime.statusText = "Connected";
           driveRuntime.statusError = "";
+		  try {
+            const uRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+              headers: { Authorization: `Bearer ${resp.access_token}` }
+            });
+            if (uRes.ok) {
+              const uData = await uRes.json();
+              if (uData && uData.email) {
+                driveMeta.email = uData.email;
+                saveDriveMeta();
+              }
+            }
+          } catch (e) {}
           resolve(driveRuntime.token);
         };
         driveRuntime.tokenClient.requestAccessToken({ prompt: interactive ? "consent" : "" });
@@ -2962,6 +2974,9 @@
           <div class="backup-status-strip lvl-${getBackupAgeInfo().level}" style="cursor:default;">${buildBackupStripInnerHtml()}</div>
           <div class="drive-box">
             <div class="small fw-800" style="margin-bottom:6px;">☁️ Google Drive Sync</div>
+			<div class="tiny muted" style="margin-bottom:8px;">
+              ${driveMeta.email ? `Account: <strong>${escapeHtml(driveMeta.email)}</strong>` : "Not connected"}
+            </div>
             <div class="row-wrap" style="gap:6px;margin-bottom:8px;">
               <button type="button" class="btn btn-soft btn-sm" id="btnDriveConnect">${connected ? "Connected ✓ (Reconnect)" : "Connect Google Drive"}</button>
               <button type="button" class="btn btn-primary btn-sm" id="btnDrivePush">⬆️ Backup Now</button>
