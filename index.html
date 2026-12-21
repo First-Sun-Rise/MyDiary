@@ -178,6 +178,7 @@
       background: var(--success-soft); color: var(--success); white-space: nowrap;
     }
     .save-dot.saving { background: var(--warning-soft); color: var(--warning); }
+	.save-dot.compact-dot { padding: 4px 6px; font-size: 10px; line-height: 1; }
 
     .content { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px 14px 96px; }
 
@@ -381,7 +382,7 @@
     .vc-name-inp { width: 52px; min-width: 44px; max-width: 180px; transition: width 0.1s; }
     .vc-size-wrap { display: inline-flex; align-items: center; gap: 4px; }
     .vc-unit-sel { width: auto; min-width: 56px; padding: 4px 5px; font-size: 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); }
-    table.vc-table { table-layout: fixed; }
+    table.vc-table { table-layout: auto; width: max-content; min-width: 100%; }
     table.vc-table th, table.vc-table td { padding: 6px 6px; }
 
 
@@ -670,6 +671,7 @@
     /* Responsive */
     @media (max-width: 820px) {
       .sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-100%); width: 270px; }
+	  .sidebar.open { display: flex; flex-direction: column; height: 100dvh; max-height: 100dvh; }
       .sidebar.open { transform: translateX(0); }
       .sidebar.collapsed { transform: translateX(-100%); width: 270px; }
       .sidebar-backdrop.open { display: block; }
@@ -684,9 +686,21 @@
       table.gal-table th.gal-title-col, table.gal-table td.gal-title-col { width: 100px; max-width: 115px; }
       table.gal-table th.gal-notes-col, table.gal-table td.gal-notes-col { width: 115px; max-width: 130px; }
       input, select, textarea { font-size: 16px; }
+	 .sidebar-scroll { min-height: 0; flex: 1 1 auto; overflow-y: auto; }
+	 .sidebar-footer { flex-shrink: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+
+
     }
+	@media (max-width: 480px) {
+    .topbar { gap: 4px; padding: 0 8px; }
+    .topbar .btn-icon { width: 30px; height: 30px; font-size: 14px; }
+    .topbar-title { gap: 5px; font-size: 14px; }
+    .save-dot { padding: 2px 6px; font-size: 10px; }
+    .mobile-hide-action { display: none !important; }
+  }
 	html, body { max-width: 100%; overflow-x: clip; }
     .app-shell, .main-area, .content { max-width: 100%; }
+	 #btnTopBackup, #btnTopLock { display: none !important; }
   </style>
 </head>
 <body>
@@ -711,17 +725,16 @@
     <main class="main-area">
       <header class="topbar">
         <button class="btn-icon" id="btnToggleMenu" title="Menu">☰</button>
-        <button class="btn-icon" id="btnGoHome" title="Home">🏠</button>
-        <div class="topbar-title" style="flex:1;">
-          <span id="topbarIcon" style="cursor:pointer;">📓</span>
-          <span class="label" id="topbarTitle" style="cursor:pointer;">My Diary</span>
-          <button class="btn-icon hidden" id="btnTopEditSection" title="Edit section" style="width:26px;height:26px;font-size:13px;opacity:0.7;">✏️</button>
-        </div>
-        <span id="savePill" class="save-dot">Saved ✓</span>
-        <button class="btn-icon" id="btnTopSearch" title="Search">🔍</button>
-        <button class="btn-icon" id="btnTopBackup" title="Backup &amp; Drive Sync">💾</button>
-        <button class="btn-icon" id="btnTopLock" title="Lock Diary">🔒</button>
-        <button class="btn-icon" id="btnTopMore" title="More options">⋮</button>
+	  <div class="topbar-title" style="flex:1;">
+        <span id="topbarIcon" style="cursor:pointer;">📓</span>
+        <span class="label" id="topbarTitle" style="cursor:pointer;">My Diary</span>
+		<button class="btn-icon hidden" id="btnTopEditSection" title="Section options" style="width:26px;height:26px;font-size:15px;opacity:0.75;">⋮</button>
+      </div>
+      <span id="savePill" class="save-dot">Saved ✓</span>
+      <button class="btn-icon" id="btnTopSearch" title="Search">🔍</button>
+      <button class="btn-icon mobile-hide-action" id="btnTopBackup" title="Backup &amp; Drive Sync">💾</button>
+      <button class="btn-icon mobile-hide-action" id="btnTopLock" title="Lock Diary">🔒</button>
+      <button class="btn-icon" id="btnTopMore" title="More options">⋮</button>
       </header>
       <div id="contentArea" class="content"></div>
     </main>
@@ -957,7 +970,7 @@
         sections: [
           { id: "sec_account", name: "Account Book", icon: "📒", type: "excel", fixed: true, isPersonTabs: true, tabNamingStyle: "person", viewMode: "table", activeTabId: "tab_acc_1",
             columns: [{ id: "col_a_diye", label: "Given / Diye (₹)", type: "amount" }, { id: "col_a_liye", label: "Received / Liye (₹)", type: "amount" }, { id: "col_a_date", label: "Date", type: "date" }, { id: "col_a_note", label: "Notes", type: "text" }],
-            masterTemplate: [], tabs: [{ id: "tab_acc_1", name: "Person 1", rows: [{ id: uid("row"), cells: { col_a_diye: "", col_a_liye: "", col_a_date: todayISO(), col_a_note: "" }, attachments: [] }] }] },
+            masterTemplate: [], tabs: [{ id: "tab_acc_1", name: "Person 1", rows: [{ id: uid("row"), cells: { col_a_diye: "", col_a_liye: "", col_a_date: "", col_a_note: "" }, attachments: [] }] }] },
           { id: "sec_monthly", name: "Monthly Expense", icon: "📊", type: "excel", fixed: true, tabNamingStyle: "monthly", viewMode: "table", activeTabId: "tab_mon_1",
             columns: [{ id: "col_m_item", label: "Expense / Item", type: "text" }, { id: "col_m_amt", label: "Amount (₹)", type: "amount" }, { id: "col_m_date", label: "Date", type: "date" }, { id: "col_m_mode", label: "Mode", type: "mode" }, { id: "col_m_note", label: "Notes", type: "text" }],
             masterTemplate: monthlyItems.slice(), tabs: [{ id: "tab_mon_1", name: currentMonthLabel(), rows: monthlyItems.map(item => ({ id: uid("row"), cells: { col_m_item: item, col_m_amt: "", col_m_date: "", col_m_mode: "", col_m_note: "" }, attachments: [] })) }] },
@@ -1011,7 +1024,14 @@
     }
 
     function loadStateFromStorage() { try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? normalizeState(JSON.parse(raw)) : createDefaultState(); } catch (e) { return createDefaultState(); } }
-    function updateSavePill(saving) { const el = document.getElementById("savePill"); if (!el) return; el.textContent = saving ? "Saving…" : "Saved ✓"; el.classList.toggle("saving", !!saving); }
+     function updateSavePill(saving) {
+    const el = document.getElementById("savePill");
+    if (!el) return;
+    const isTiny = window.innerWidth <= 430;
+    el.textContent = saving ? (isTiny ? "…" : "Saving…") : (isTiny ? "✓" : "Saved ✓");
+    el.classList.toggle("saving", !!saving);
+    el.classList.toggle("compact-dot", isTiny);
+  }
     function saveStateToStorage(stateObj, immediate, options) {
       const target = stateObj || appState;
       const skipMeta = !!(options && options.skipMeta && !isDirty);
@@ -1149,7 +1169,7 @@
       if (isMainLocked() || (!appState.pinHash && !appState.pinSetupPrompted)) { renderLockScreen(); return; }
       const lockOv = document.getElementById("lockOverlay"); if (lockOv && !lockOv.classList.contains("hidden")) { lockOv.classList.add("hidden"); lockOv.innerHTML = ""; }
       const sidebar = document.getElementById("sidebar"), fab = document.getElementById("mobileFab");
-      if (window.innerWidth > 820) sidebar.classList.toggle("collapsed", isHomeView || !!appState.settings.sidebarCollapsed);
+      if (window.innerWidth > 820) sidebar.classList.toggle("collapsed", !!appState.settings.sidebarCollapsed);
       renderSidebar();
       document.getElementById("btnTopLock").classList.toggle("hidden", false);
       const brandName = (appState.appName && appState.appName.trim()) || "My Diary", brandLogo = (appState.appName && appState.appLogo.trim()) || "📓";
@@ -1159,14 +1179,14 @@
       if (isHomeView) {
         document.getElementById("topbarIcon").textContent = brandLogo;
         document.getElementById("topbarTitle").textContent = brandName;
-        const editBtn = document.getElementById("btnTopEditSection"); if (editBtn) editBtn.classList.add("hidden");
+		const editBtn = document.getElementById("btnTopEditSection"); if (editBtn) editBtn.classList.add("hidden");
         fab.style.display = "inline-flex"; fab.title = "New Section"; fab.classList.add("visible");
         renderHomeView();
       } else {
         const sec = getActiveSection();
         document.getElementById("topbarIcon").textContent = sec.icon || "📄";
         document.getElementById("topbarTitle").textContent = sec.name;
-        const editBtn = document.getElementById("btnTopEditSection"); if (editBtn) editBtn.classList.remove("hidden");
+		const editBtn = document.getElementById("btnTopEditSection"); if (editBtn) editBtn.classList.remove("hidden");
         fab.style.display = (sec.type === "excel" || sec.type === "todo" || sec.type === "gallery") ? "inline-flex" : "";
         fab.title = sec.type === "excel" ? "Add Row" : sec.type === "todo" ? "Add Task on Top" : sec.type === "gallery" ? "Add Photo / Item" : "Quick Add";
         fab.classList.toggle("visible", !isSectionLocked(sec) && (sec.type === "excel" || sec.type === "todo" || sec.type === "gallery"));
@@ -1254,7 +1274,7 @@
       const renderOrderRows = () => appState.sections.map((s, i) => `<div class="row-flex" style="padding:6px;border-bottom:1px solid var(--border);${s.id === secId ? "background:var(--accent-soft);border-radius:8px;" : ""}"><span class="small ${s.id === secId ? "fw-800" : "fw-600"}" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.icon || "📄")} ${escapeHtml(s.name)}</span><select class="select" style="width:60px;padding:3px 5px;font-size:12px;" data-so-jump="${i}">${appState.sections.map((_, k) => `<option value="${k}" ${k === i ? "selected" : ""}>#${k + 1}</option>`).join("")}</select><button type="button" class="btn btn-xs" data-so-up="${i}" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="btn btn-xs" data-so-dn="${i}" ${i === appState.sections.length - 1 ? "disabled" : ""}>↓</button></div>`).join("");
       openModal({
         title: `${escapeHtml(sec.icon || "📄")} Section Options`, wide: true,
-        bodyHtml: `<div class="drive-box"><div class="small fw-800" style="margin-bottom:8px;">✏️ Rename / Icon & Template</div><div class="row-flex" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;"><input id="soSecIcon" class="input" style="width:52px;text-align:center;font-size:17px;padding:6px;" value="${escapeHtml(sec.icon || "📄")}" maxlength="4" /><input id="soSecName" class="input" style="flex:1;min-width:130px;padding:7px 9px;" value="${escapeHtml(sec.name)}" /><button type="button" class="btn btn-primary btn-sm" id="btnSoSaveName">Save</button><select id="soSecType" class="select" style="width:auto;min-width:160px;padding:6px 8px;font-size:12px;"><option value="tpl_account" ${curTplKey === "tpl_account" ? "selected" : ""}>📒 Account Book</option><option value="tpl_expense" ${curTplKey === "tpl_expense" ? "selected" : ""}>💳 Expense Tracker</option><option value="tpl_password" ${curTplKey === "tpl_password" ? "selected" : ""}>🔐 ID & Passwords</option><option value="value_checker" ${curTplKey === "value_checker" ? "selected" : ""}>⚖️ Value Checker</option><option value="todo" ${curTplKey === "todo" ? "selected" : ""}>☑️ To-Do List</option><option value="notepad" ${curTplKey === "notepad" ? "selected" : ""}>📝 Notepad</option><option value="gallery" ${curTplKey === "gallery" ? "selected" : ""}>🖼️ Photo Gallery</option><option value="custom_sheet" ${curTplKey === "excel" ? "selected" : ""}>🛠️ Custom Sheet</option></select><button type="button" class="btn btn-soft btn-sm" id="btnSoSwitchType">Switch</button></div><div class="row-wrap">${EMOJI_CHOICES.map(e => `<button type="button" class="btn btn-xs" data-so-emoji="${e}">${e}</button>`).join("")}</div></div><div class="row-wrap" style="margin-bottom:10px;gap:8px;"><button type="button" class="btn btn-sm" id="btnSoToggleTabStyle">🏷️ Tab Naming Style</button><button type="button" class="btn btn-sm" id="btnSoToggleReorder">↕️ Reorder Sections</button><button type="button" class="btn btn-soft btn-sm" id="btnSoCloneOpen">📄 Clone Section</button><button type="button" class="btn btn-danger btn-sm" id="btnSoDelete">🗑️ Delete Section</button><button type="button" class="btn btn-sm" id="btnSoPinOpen">${sec.pinHash ? "🔓 Manage PIN" : "🔒 Set PIN"}</button></div><div id="soTabStylePanel" class="drive-box hidden"><div class="small fw-800" style="margin-bottom:8px;">🏷️ Tab Naming Style</div><select id="soTabStyle" class="select"><option value="monthly" ${curStyle === "monthly" ? "selected" : ""}>Monthly (Dec 2026 → Jan 2027)</option><option value="yearly" ${curStyle === "yearly" ? "selected" : ""}>Yearly (2026 → 2027)</option><option value="person" ${curStyle === "person" ? "selected" : ""}>Person (Person 1, 2, 3…)</option><option value="custom" ${curStyle === "custom" ? "selected" : ""}>Custom (Your prefix 1, 2, 3…)</option></select><div id="soCustomPrefixWrap" class="row-flex ${curStyle === "custom" ? "" : "hidden"}" style="margin-top:8px;"><input id="soCustomPrefix" class="input" style="flex:1;" value="${escapeHtml(sec.customTabPrefix || "")}" placeholder="Enter custom name" /></div><div class="row-flex" style="margin-top:10px;justify-content:space-between;"><label class="row-flex small fw-600" style="cursor:pointer;"><input type="checkbox" id="soApplyExistingTabs" style="accent-color:var(--accent);width:15px;height:15px;" /> Apply to existing tabs too</label><button type="button" class="btn btn-primary btn-sm" id="btnSoSaveStyle">Save</button></div></div><div id="soReorderPanel" class="drive-box hidden"><div class="row-flex" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;"><span class="small fw-800">↕️ Reorder Sections</span><span class="spacer"></span><span class="tiny fw-700" id="soOrderMeta" style="color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;">${getOrderHeaderText()}</span></div><div id="soReorderList" style="max-height:175px;overflow-y:auto;">${renderOrderRows()}</div></div><div id="soClonePanel" class="drive-box hidden"><div class="small fw-800" style="margin-bottom:8px;">📄 Clone Section</div><div class="field-group" style="margin-bottom:8px;"><input id="soCloneName" class="input" value="${escapeHtml(sec.name + " (Copy)")}" /></div><div class="row-flex"><select id="soCloneMode" class="select" style="flex:1;"><option value="structure">Structure only</option><option value="full">Copy all entries</option></select><button type="button" class="btn btn-primary btn-sm" id="btnSoCloneConfirm">Clone</button></div></div><div id="soDeletePanel" class="drive-box hidden" style="background:var(--danger-soft);"><div class="row-flex" style="justify-content:space-between;"><span class="small fw-700" style="color:var(--danger);">Delete "${escapeHtml(sec.name)}"?</span><button type="button" class="btn btn-danger-solid btn-sm" id="btnSoDeleteConfirm">Delete</button></div></div><div id="soPinPanel" class="drive-box hidden"><div class="row-flex"><input id="soPinInput" type="password" class="input" style="flex:1;" placeholder="New Section PIN (4–12 chars)" />${sec.pinHash ? `<button type="button" class="btn btn-danger btn-sm" id="btnSoPinRemove">Remove</button>` : ""}<button type="button" class="btn btn-primary btn-sm" id="btnSoPinSave">Save</button></div></div>`,
+        bodyHtml: `<div class="drive-box"><div class="small fw-800" style="margin-bottom:8px;">✏️ Rename / Icon & Template</div><div class="row-flex" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;"><input id="soSecIcon" class="input" style="width:52px;text-align:center;font-size:17px;padding:6px;" value="${escapeHtml(sec.icon || "📄")}" maxlength="4" /><input id="soSecName" class="input" style="flex:1;min-width:130px;padding:7px 9px;" value="${escapeHtml(sec.name)}" /><button type="button" class="btn btn-primary btn-sm" id="btnSoSaveName">Save</button><select id="soSecType" class="select" style="width:auto;min-width:160px;padding:6px 8px;font-size:12px;"><option value="tpl_account" ${curTplKey === "tpl_account" ? "selected" : ""}>📒 Account Book</option><option value="tpl_expense" ${curTplKey === "tpl_expense" ? "selected" : ""}>💳 Expense Tracker</option><option value="tpl_password" ${curTplKey === "tpl_password" ? "selected" : ""}>🔐 ID & Passwords</option><option value="value_checker" ${curTplKey === "value_checker" ? "selected" : ""}>⚖️ Price Compare</option><option value="todo" ${curTplKey === "todo" ? "selected" : ""}>☑️ To-Do List</option><option value="notepad" ${curTplKey === "notepad" ? "selected" : ""}>📝 Notepad</option><option value="gallery" ${curTplKey === "gallery" ? "selected" : ""}>🖼️ Photo Gallery</option><option value="custom_sheet" ${curTplKey === "excel" ? "selected" : ""}>🛠️ Custom Sheet</option></select><button type="button" class="btn btn-soft btn-sm" id="btnSoSwitchType">Switch</button></div><div class="row-wrap">${EMOJI_CHOICES.map(e => `<button type="button" class="btn btn-xs" data-so-emoji="${e}">${e}</button>`).join("")}</div></div><div class="row-wrap" style="margin-bottom:10px;gap:8px;"><button type="button" class="btn btn-sm" id="btnSoToggleTabStyle">🏷️ Tab Naming Style</button><button type="button" class="btn btn-sm" id="btnSoToggleReorder">↕️ Reorder Sections</button><button type="button" class="btn btn-soft btn-sm" id="btnSoCloneOpen">📄 Clone Section</button><button type="button" class="btn btn-danger btn-sm" id="btnSoDelete">🗑️ Delete Section</button><button type="button" class="btn btn-sm" id="btnSoPinOpen">${sec.pinHash ? "🔓 Manage PIN" : "🔒 Set PIN"}</button></div><div id="soTabStylePanel" class="drive-box hidden"><div class="small fw-800" style="margin-bottom:8px;">🏷️ Tab Naming Style</div><select id="soTabStyle" class="select"><option value="monthly" ${curStyle === "monthly" ? "selected" : ""}>Monthly (Dec 2026 → Jan 2027)</option><option value="yearly" ${curStyle === "yearly" ? "selected" : ""}>Yearly (2026 → 2027)</option><option value="person" ${curStyle === "person" ? "selected" : ""}>Person (Person 1, 2, 3…)</option><option value="custom" ${curStyle === "custom" ? "selected" : ""}>Custom (Your prefix 1, 2, 3…)</option></select><div id="soCustomPrefixWrap" class="row-flex ${curStyle === "custom" ? "" : "hidden"}" style="margin-top:8px;"><input id="soCustomPrefix" class="input" style="flex:1;" value="${escapeHtml(sec.customTabPrefix || "")}" placeholder="Enter custom name" /></div><div class="row-flex" style="margin-top:10px;justify-content:space-between;"><label class="row-flex small fw-600" style="cursor:pointer;"><input type="checkbox" id="soApplyExistingTabs" style="accent-color:var(--accent);width:15px;height:15px;" /> Apply to existing tabs too</label><button type="button" class="btn btn-primary btn-sm" id="btnSoSaveStyle">Save</button></div></div><div id="soReorderPanel" class="drive-box hidden"><div class="row-flex" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;"><span class="small fw-800">↕️ Reorder Sections</span><span class="spacer"></span><span class="tiny fw-700" id="soOrderMeta" style="color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;">${getOrderHeaderText()}</span></div><div id="soReorderList" style="max-height:175px;overflow-y:auto;">${renderOrderRows()}</div></div><div id="soClonePanel" class="drive-box hidden"><div class="small fw-800" style="margin-bottom:8px;">📄 Clone Section</div><div class="field-group" style="margin-bottom:8px;"><input id="soCloneName" class="input" value="${escapeHtml(sec.name + " (Copy)")}" /></div><div class="row-flex"><select id="soCloneMode" class="select" style="flex:1;"><option value="structure">Structure only</option><option value="full">Copy all entries</option></select><button type="button" class="btn btn-primary btn-sm" id="btnSoCloneConfirm">Clone</button></div></div><div id="soDeletePanel" class="drive-box hidden" style="background:var(--danger-soft);"><div class="row-flex" style="justify-content:space-between;"><span class="small fw-700" style="color:var(--danger);">Delete "${escapeHtml(sec.name)}"?</span><button type="button" class="btn btn-danger-solid btn-sm" id="btnSoDeleteConfirm">Delete</button></div></div><div id="soPinPanel" class="drive-box hidden"><div class="row-flex"><input id="soPinInput" type="password" class="input" style="flex:1;" placeholder="New Section PIN (4–12 chars)" />${sec.pinHash ? `<button type="button" class="btn btn-danger btn-sm" id="btnSoPinRemove">Remove</button>` : ""}<button type="button" class="btn btn-primary btn-sm" id="btnSoPinSave">Save</button></div></div>`,
         footHtml: `<button type="button" class="btn btn-primary" id="btnSoDone">Done</button>`,
         onMount: () => {
           const allSoPanels = ["soTabStylePanel", "soReorderPanel", "soClonePanel", "soDeletePanel", "soPinPanel"];
@@ -1297,7 +1317,7 @@
               tpl_account: "📒 Account Book",
               tpl_expense: "💳 Expense Tracker",
               tpl_password: "🔐 ID & Passwords",
-              value_checker: "⚖️ Value Checker",
+              value_checker: "⚖️ Price Compare",
               todo: "☑️ To-Do List",
               notepad: "📝 Notepad",
               gallery: "🖼️ Photo Gallery",
@@ -1370,9 +1390,8 @@
                     { id: uid("col"), label: "Qty", type: "amount", total: true },
                     { id: uid("col"), label: "Notes", type: "text", total: false }
                   ];
-                  const initCells = {};
-                  sec.columns.forEach(c => { if (getColumnEffectiveType(c) === "date") initCells[c.id] = todayISO(); });
-                  sec.tabs = [{ id: newTabId, name: currentMonthLabel(), rows: [{ id: uid("row"), cells: initCells, attachments: [] }] }];
+                                    sec.tabs = [{ id: newTabId, name: currentMonthLabel(), rows: [{ id: uid("row"), cells: {}, attachments: [] }] }];
+
                 } else if (choice === "value_checker") {
                   sec.viewMode = "table";
                   sec.unitCategory = "all";
@@ -1528,7 +1547,7 @@
           return `<div class="excel-card ${cls}"><div class="row-flex"><span class="pill">#${i + 1}</span><input type="text" class="cell-input fw-700" style="flex:1;" data-vc-field="name" data-vc-id="${escapeHtml(r.id)}" value="${escapeHtml(r.name)}" placeholder="P${i + 1}" />${badge}<button type="button" class="btn-icon" style="width:26px;height:26px;color:var(--danger);" data-vc-del="${escapeHtml(r.id)}">×</button></div><div class="excel-card-grid"><div><label class="field-label">${escapeHtml(cat.label)}</label><div class="vc-size-wrap"><input type="number" step="any" inputmode="decimal" class="input vc-num" style="padding:6px 8px;" data-vc-field="size" data-vc-id="${escapeHtml(r.id)}" value="${escapeHtml(r.size)}" placeholder="0" /><select class="vc-unit-sel" data-vc-field="unit" data-vc-id="${escapeHtml(r.id)}">${unitOptions(r.unit)}</select></div></div><div><label class="field-label">Price (₹)</label><input type="number" step="any" inputmode="decimal" class="input vc-num amount" style="padding:6px 8px;" data-vc-field="price" data-vc-id="${escapeHtml(r.id)}" value="${escapeHtml(r.price)}" placeholder="0" /></div>${showOffers ? `<div><label class="field-label">Qty</label><input type="number" step="any" class="input vc-num" style="padding:6px 8px;" data-vc-field="qty" data-vc-id="${escapeHtml(r.id)}" value="${escapeHtml(r.qty)}" placeholder="1" /></div><div><label class="field-label">Free Qty</label><input type="number" step="any" class="input vc-num" style="padding:6px 8px;" data-vc-field="freeQty" data-vc-id="${escapeHtml(r.id)}" value="${escapeHtml(r.freeQty)}" placeholder="0" /></div><div><label class="field-label">Disc %</label><input type="number" step="any" class="input vc-num" style="padding:6px 8px;" data-vc-field="disc" data-vc-id="${escapeHtml(r.id)}" value="${escapeHtml(r.disc)}" placeholder="0" /></div>` : ""}</div><div class="small fw-700" style="padding-top:4px;border-top:1px solid var(--border);">${info ? `Rs ${info.calc.rate.toFixed(2)} / ${info.calc.unitLabel}${info.rank > 1 && info.pctExtra > 0 ? ` <span class="tiny muted">+${info.pctExtra}%</span>` : ""}` : `<span class="muted">Enter size &amp; price</span>`}</div></div>`;
         }).join("")}</div>` + summaryHtml;
       }
-      return toolbar + `<div class="table-wrap"><table class="sheet-table vc-table" style="min-width:${showOffers ? "640px" : "430px"};"><thead><tr><th style="width:36px;">#</th><th style="width:74px;">Name</th><th style="width:142px;">${escapeHtml(cat.label)}</th><th style="width:94px;">Price (₹)</th>${showOffers ? `<th style="width:62px;">Qty</th><th style="width:62px;">Free</th><th style="width:68px;">Disc %</th>` : ""}<th>Rate</th><th style="width:38px;"></th></tr></thead><tbody>${tab.rows.map((r, i) => {
+      return toolbar + `<div class="table-wrap"><table class="sheet-table vc-table"><thead><tr><th style="width:36px;">#</th><th style="width:74px;">Name</th><th style="width:142px;">${escapeHtml(cat.label)}</th><th style="width:94px;">Price (₹)</th>${showOffers ? `<th style="width:62px;">Qty</th><th style="width:62px;">Free</th><th style="width:68px;">Disc %</th>` : ""}<th style="min-width:155px;white-space:nowrap;">Rate</th><th style="width:42px;"></th></tr></thead><tbody>${tab.rows.map((r, i) => {
         const info = rankMap.get(r.id), rowCls = info ? (info.rank === 1 ? "vc-row-best" : info.rank === 2 ? "vc-row-second" : "") : "";
         const badge = info ? (info.rank === 1 ? ` <span class="pill pill-success">Best</span>` : info.rank === 2 ? ` <span class="pill pill-warning">2nd</span>` : "") : "";
         const extra = info && info.rank > 1 && info.pctExtra > 0 ? ` <span class="tiny muted">+${info.pctExtra}%</span>` : "";
@@ -1583,7 +1602,7 @@
       if (totalCols.length > 0 && amountCols.length === 0) {
         const parts = totalCols.map(c => {
           const sum = (tab.rows || []).reduce((acc, r) => acc + parseNum(r.cells && r.cells[c.id]), 0);
-          return `<span class="pill" style="padding:3px 9px;font-size:11px;">Total ${escapeHtml(c.label)}: <strong>${sum.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong></span>`;
+          return `<span class="pill" style="padding:3px 9px;font-size:11px;">Total (${escapeHtml(tab.name)}): <strong>${sum.toLocaleString("en-IN", { maximumFractionDigits: 2 })} ${escapeHtml(c.label)}</strong></span>`;
         });
         return `<div class="summary-card compact-bottom"><div class="row-wrap" style="gap:8px;">${parts.join("")}</div></div>`;
       }
@@ -1595,16 +1614,29 @@
         return `<div class="summary-card compact-bottom"><div class="row-wrap" style="gap:14px;color:var(--text-muted);"><span class="stat-inline"><span>Total Diye:</span><strong style="color:var(--text-muted);">${formatCurrency(tabRes.diye)}</strong></span><span class="stat-inline"><span>Total Liye:</span><strong style="color:var(--text-muted);">${formatCurrency(tabRes.liye)}</strong></span><span class="stat-inline"><span>Balance:</span><strong style="color:var(--text-muted);">${balText}</strong></span></div></div>`;
       }
       if (amountCols.length > 0) {
-        const primaryAmt = amountCols[0]; let total = 0; const modeTotals = {};
+        const primaryAmt = amountCols[0];
+        const isCustomSheet = !!sec.autoBlankTop;
+        const unitLabel = isCustomSheet ? ` ${primaryAmt.label || ""}` : "";
+        const fmtVal = (v) => isCustomSheet ? `${(Number(v) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}${unitLabel}` : formatCurrency(v);
+        let total = 0; const modeTotals = {};
         (tab.rows || []).forEach(r => { const val = parseNum(r.cells && r.cells[primaryAmt.id]); total += val; if (modeCol && val > 0) { const m = String((r.cells && r.cells[modeCol.id]) || "Other").trim() || "Other"; modeTotals[m] = (modeTotals[m] || 0) + val; } });
         const mk = Object.keys(modeTotals);
-        return `<div class="summary-card compact-bottom"><div class="row-wrap" style="gap:10px;"><span class="stat-inline muted"><span>Total (${escapeHtml(tab.name)}):</span><strong style="color:var(--accent-text);">${formatCurrency(total)}</strong></span>${mk.length ? `<span class="row-wrap" style="gap:5px;">${mk.map(k => `<span class="pill" style="padding:2px 7px;font-size:10px;">${escapeHtml(k)}: <strong>${formatCurrency(modeTotals[k])}</strong></span>`).join("")}</span>` : ""}</div></div>`;
+        return `<div class="summary-card compact-bottom"><div class="row-wrap" style="gap:10px;"><span class="stat-inline muted"><span>Total (${escapeHtml(tab.name)}):</span><strong style="color:var(--accent-text);">${fmtVal(total)}</strong></span>${mk.length ? `<span class="row-wrap" style="gap:5px;">${mk.map(k => `<span class="pill" style="padding:2px 7px;font-size:10px;">${escapeHtml(k)}: <strong>${fmtVal(modeTotals[k])}</strong></span>`).join("")}</span>` : ""}</div></div>`;
       }
+
       return "";
     }
     function buildExcelHtml(sec, tab, tabBarHtml) {
-      const cols = sec.columns || [], viewMode = sec.viewMode || "table", datalistId = `modes_${sec.id}`;
-	  ensureBlankExcelRowOnTop(sec, tab);
+            const cols = sec.columns || [], viewMode = sec.viewMode || "table", datalistId = `modes_${sec.id}`;
+      if (sec.isPersonTabs) {
+        if (!Array.isArray(tab.rows)) tab.rows = [];
+        const lastRow = tab.rows[tab.rows.length - 1];
+        if (!lastRow || !isExcelRowBlank(sec, lastRow)) {
+          tab.rows.push({ id: uid("row"), cells: {}, attachments: [] });
+        }
+      } else {
+        ensureBlankExcelRowOnTop(sec, tab);
+      }
       const toolbar = `<div class="section-toolbar"><div class="row-wrap"><button class="btn btn-primary btn-sm" id="btnAddRow">+ Add Row</button><button class="btn btn-sm" id="btnManageCols">⚙️ Columns</button></div><div class="row-flex"><button class="btn btn-sm ${viewMode === "table" ? "btn-soft" : ""}" id="btnViewTable">Table</button><button class="btn btn-sm ${viewMode === "card" ? "btn-soft" : ""}" id="btnViewCard">Cards</button></div></div><datalist id="${datalistId}">${PAYMENT_MODES.map(m => `<option value="${m}"></option>`).join("")}</datalist>`;
       const stickyHeader = `<div class="sec-sticky-top">${tabBarHtml || ""}${toolbar}</div>`;
       const summary = `<div id="excelSummaryMount">${buildExcelSummaryHtml(sec, tab)}</div>`;
@@ -1627,32 +1659,32 @@
       if (t === "password") { const key = `${row.id}:${col.id}`, shown = revealedPasswordKeys.has(key); return `<div class="pw-cell"><input type="${shown ? "text" : "password"}" class="${cls}" ${attr} value="${escapeHtml(val)}" placeholder="••••••" autocomplete="new-password" /><button type="button" class="btn-icon" style="width:26px;height:26px;" data-pw-toggle="${escapeHtml(key)}">${shown ? "🙈" : "👁️"}</button><button type="button" class="btn-icon" style="width:26px;height:26px;" data-pw-copy="${escapeHtml(key)}">📋</button></div>`; }
       return `<input type="text" class="${cls}" ${attr} value="${escapeHtml(val)}" placeholder="${escapeHtml(col.label)}" />`;
     }
-	    function isExcelRowBlank(sec, row) {
+    function isExcelRowBlank(sec, row) {
       if (!row || !row.cells) return true;
       return !(sec.columns || []).some(c => {
-        const t = getColumnEffectiveType(c);
-        if (t === "date") return false;
+        if (getColumnEffectiveType(c) === "date") return false;
         return String(row.cells[c.id] || "").trim() !== "";
       });
     }
-    function ensureBlankExcelRowOnTop(sec, tab) {
+
+     function ensureBlankExcelRowOnTop(sec, tab) {
       if (!sec || !sec.autoBlankTop || !tab) return;
       if (!Array.isArray(tab.rows)) tab.rows = [];
       if (tab.rows.some(r => isExcelRowBlank(sec, r))) return;
-      const cells = {};
-      (sec.columns || []).forEach(c => { if (getColumnEffectiveType(c) === "date") cells[c.id] = todayISO(); });
-      tab.rows.unshift({ id: uid("row"), cells, attachments: [] });
+      tab.rows.unshift({ id: uid("row"), cells: {}, attachments: [] });
     }
+
 
     function addExcelRow(sec, tab) {
       const cells = {};
-      (sec.columns || []).forEach(c => cells[c.id] = (sec.isPersonTabs || sec.autoBlankTop) && getColumnEffectiveType(c) === "date" ? todayISO() : "");
+      (sec.columns || []).forEach(c => cells[c.id] = "");
       const newRow = { id: uid("row"), cells, attachments: [] };
       if (sec.autoBlankTop) tab.rows.unshift(newRow);
       else tab.rows.push(newRow);
       saveStateToStorage(appState, true);
       renderAll();
     }
+
 
     function bindExcelEvents(sec, tab) {
       document.getElementById("btnAddRow").onclick = () => addExcelRow(sec, tab);
@@ -1721,13 +1753,23 @@
         const colObj = sec.columns.find(c => c.id === cId);
         const t = getColumnEffectiveType(colObj);
         if (t === "amount" || t === "mode" || (colObj && colObj.total)) refreshExcelSummary(sec, tab);
-		        inp.onchange = () => {
+		                inp.onchange = () => {
+          if (sec.isPersonTabs) {
+            const lastRow = tab.rows[tab.rows.length - 1];
+            if (!lastRow || !isExcelRowBlank(sec, lastRow)) {
+              tab.rows.push({ id: uid("row"), cells: {}, attachments: [] });
+              saveStateToStorage(appState, true);
+              renderAll();
+            }
+            return;
+          }
           if (sec.autoBlankTop && !isExcelRowBlank(sec, tab.rows[0])) {
             ensureBlankExcelRowOnTop(sec, tab);
             saveStateToStorage(appState, true);
             renderAll();
           }
         };
+
 
       });
       document.querySelectorAll("[data-pw-copy]").forEach(b => b.onclick = async () => { const k = b.getAttribute("data-pw-copy") || "", s = k.indexOf(":"), r = tab.rows.find(x => x.id === k.slice(0, s)); try { await navigator.clipboard.writeText(r && r.cells ? r.cells[k.slice(s + 1)] || "" : ""); showToast("Copied ✓"); } catch (e) { showToast("Copy blocked."); } });
@@ -2042,7 +2084,7 @@
               <option value="tpl_account">📒 Account Book</option>
               <option value="tpl_expense">💳 Expense Tracker (Monthly / Yearly/ Other)</option>
               <option value="tpl_password">🔐 ID & Passwords</option>
-              <option value="value_checker">⚖️ Value Checker (Price Compare)</option>
+              <option value="value_checker">⚖️ Price Compare</option>
               <option value="todo">☑️ To-Do List</option>
               <option value="notepad">📝 Notepad</option>
               <option value="gallery">🖼️ Photo Gallery</option>
@@ -2187,9 +2229,8 @@
                   type: c.type === "number" ? "amount" : c.type,
                   total: !!c.total
                 }));
-                const initCells = {};
-                sec.columns.forEach(c => { if (getColumnEffectiveType(c) === "date") initCells[c.id] = todayISO(); });
-                sec.tabs = [{ id: tabId, name: firstTabName, rows: [{ id: uid("row"), cells: initCells, attachments: [] }] }];
+                                sec.tabs = [{ id: tabId, name: firstTabName, rows: [{ id: uid("row"), cells: {}, attachments: [] }] }];
+
               } else if (choice === "tpl_account") {
                 sec.tabNamingStyle = "person";
                 sec.columns = [{ id: "col_a_diye", label: "Given / Diye (₹)", type: "amount" }, { id: "col_a_liye", label: "Received / Liye (₹)", type: "amount" }, { id: "col_a_date", label: "Date", type: "date" }, { id: "col_a_note", label: "Notes", type: "text" }];
@@ -2281,7 +2322,7 @@
               if (nt.rows.length === 0) {
                 const cells = {};
                 (sec.columns || []).forEach(c => {
-                  cells[c.id] = sec.isPersonTabs && getColumnEffectiveType(c) === "date" ? todayISO() : "";
+                  cells[c.id] = "";
                 });
                 nt.rows.push({ id: uid("row"), cells, attachments: [] });
               }
@@ -2293,12 +2334,6 @@
             else if (sec.type === "todo") nt.tasks = [];
             else if (sec.type === "notepad") { nt.html = ""; nt.attachments = []; }
             else nt.items = [];
-			if (sec.type === "excel" && sec.autoBlankTop) {
-              const cells = {};
-              (sec.columns || []).forEach(c => { if (getColumnEffectiveType(c) === "date") cells[c.id] = todayISO(); });
-              nt.rows.unshift({ id: uid("row"), cells, attachments: [] });
-            }
-
             sec.tabs.push(nt); sec.activeTabId = id; saveStateToStorage(appState, true); closeModal(); renderAll();
           };
         }
@@ -2744,11 +2779,14 @@
         }
       });
     }
-        function showMultiTabSummaryModal(secId) {
+           function showMultiTabSummaryModal(secId) {
       const sec = appState.sections.find(s => s.id === secId);
       if (!sec || sec.type !== "excel") return;
-      const amtCol = (sec.columns || []).find(c => getColumnEffectiveType(c) === "amount");
-      if (!amtCol) { showToast("No Amount column found."); return; }
+      const isCustomSheet = !!sec.autoBlankTop;
+      const amtCol = (sec.columns || []).find(c => isCustomSheet ? c.total : getColumnEffectiveType(c) === "amount") || (sec.columns || []).find(c => getColumnEffectiveType(c) === "amount");
+      if (!amtCol) { showToast("No total column found."); return; }
+      const unitLabel = isCustomSheet ? ` ${amtCol.label || ""}` : "";
+      const fmtVal = (v) => isCustomSheet ? `${(Number(v) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}${unitLabel}` : formatCurrency(v);
       const items = (sec.tabs || []).map(t => {
         const total = (t.rows || []).reduce((sum, r) => sum + parseNum(r.cells && r.cells[amtCol.id]), 0);
         return { id: t.id, name: t.name, total };
@@ -2760,13 +2798,13 @@
             ${items.map(it => `
               <div class="row-flex" style="padding:7px 4px;border-bottom:1px solid var(--border);">
                 <span class="small fw-600" style="flex:1;">${escapeHtml(it.name)}</span>
-                <strong class="small">${formatCurrency(it.total)}</strong>
+                <strong class="small">${fmtVal(it.total)}</strong>
                 <button type="button" class="btn btn-xs" data-mt-jump="${escapeHtml(it.id)}">Open</button>
               </div>
             `).join("")}
           </div>
           <div class="summary-card" style="margin:0;background:var(--surface-2);">
-            <div class="stat-box"><div class="stat-label">Grand Total (${items.length} tab${items.length === 1 ? "" : "s"})</div><div class="stat-value accent">${formatCurrency(items.reduce((s, x) => s + x.total, 0))}</div></div>
+            <div class="stat-box"><div class="stat-label">Grand Total (${items.length} tab${items.length === 1 ? "" : "s"})</div><div class="stat-value accent">${fmtVal(items.reduce((s, x) => s + x.total, 0))}</div></div>
           </div>
         `,
         footHtml: `<button type="button" class="btn btn-primary" id="btnMtSumDone">Done</button>`,
@@ -3028,10 +3066,14 @@
       document.getElementById("btnToggleMenu").onclick = () => { if (window.innerWidth <= 820) { document.getElementById("sidebar").classList.toggle("open"); document.getElementById("sidebarBackdrop").classList.toggle("open"); } else { appState.settings.sidebarCollapsed = !appState.settings.sidebarCollapsed; saveStateToStorage(appState, true, { skipMeta: true }); renderAll(); } };
       document.getElementById("btnCloseSidebarDesktop").onclick = () => { appState.settings.sidebarCollapsed = true; saveStateToStorage(appState, true, { skipMeta: true }); renderAll(); };
       document.getElementById("sidebarBackdrop").onclick = () => closeMobileSidebar();
-      document.getElementById("btnGoHome").onclick = () => goHome();
-      document.getElementById("topbarIcon").onclick = () => { if (isHomeView) showBrandCustomizeModal(); };
-      document.getElementById("topbarTitle").onclick = () => { if (isHomeView) showBrandCustomizeModal(); };
-      document.getElementById("btnTopEditSection").onclick = () => { if (!isHomeView) showSectionOptionsModal(getActiveSection().id); };
+          document.getElementById("topbarIcon").onclick = () => {
+      if (isHomeView) showBrandCustomizeModal();
+      else goHome();
+    };
+    document.getElementById("topbarTitle").onclick = () => {
+      if (isHomeView) showBrandCustomizeModal();
+    };
+	document.getElementById("btnTopEditSection").onclick = () => { if (!isHomeView) showSectionOptionsModal(getActiveSection().id); };
       document.getElementById("sidebarBrandLogo").onclick = () => showBrandCustomizeModal();
       document.getElementById("sidebarBrandName").onclick = () => showBrandCustomizeModal();
       document.getElementById("btnSidebarNewSection").onclick = () => { closeMobileSidebar(); showNewSectionModal(); };
@@ -3041,25 +3083,33 @@
       document.getElementById("btnTopBackup").onclick = () => showBackupModal();
       document.getElementById("btnTopLock").onclick = () => lockMainApp("Diary locked");
       document.getElementById("btnTopMore").onclick = (e) => {
-        const items = [{ label: `${getThemeIcon()} Switch Theme`, action: () => cycleTheme() }, { label: "⚙️ Settings", action: () => showSettingsModal() }];
+         const items = [
+        { label: "💾 Backup & Drive Sync", action: () => showBackupModal() },
+        { label: "🔒 Lock Diary", action: () => lockMainApp("Diary locked") },
+        { sep: true },
+        { label: `${getThemeIcon()} Switch Theme`, action: () => cycleTheme() },
+        { label: "⚙️ Settings", action: () => showSettingsModal() }
+      ];
         if (!isHomeView) {
           const sec = getActiveSection();
-          const tab = getActiveTab(sec);
-          const secItems = [{ label: `✏️ Edit section`, action: () => showSectionOptionsModal(sec.id) }];
-          if (sec.type === "excel") {
-            secItems.push({ label: `📋 Template (${sec.name})`, action: () => showMasterTemplateModal(sec.id) });
-            if (sec.isPersonTabs) {
-              secItems.push({ label: `👥 All Persons Summary`, action: () => showAllPersonsSummaryModal(sec.id) });
-            } else {
-              const hasAmountCol = (sec.columns || []).some(c => getColumnEffectiveType(c) === "amount");
-              if (hasAmountCol) {
-                secItems.push({ label: `∑ All-Tabs Summary (${sec.name})`, action: () => showMultiTabSummaryModal(sec.id) });
-              }
-            }
+      const tab = getActiveTab(sec);
+      const secItems = [];
+      if (sec.type === "excel") {
+        secItems.push({ label: `📋 Template (${sec.name})`, action: () => showMasterTemplateModal(sec.id) });
+        if (sec.isPersonTabs) {
+          secItems.push({ label: `👥 All Persons Summary`, action: () => showAllPersonsSummaryModal(sec.id) });
+        } else {
+          const hasAmountCol = (sec.columns || []).some(c => getColumnEffectiveType(c) === "amount");
+          if (hasAmountCol) {
+            secItems.push({ label: `∑ All-Tabs Summary (${sec.name})`, action: () => showMultiTabSummaryModal(sec.id) });
           }
-          if (tab && (sec.type === "excel" || sec.type === "todo")) secItems.push({ label: `💬 Share / CSV (${tab.name})`, action: () => showShareExportModal(sec, tab) });
-          secItems.push({ sep: true });
-          items.unshift(...secItems);
+        }
+      }
+      if (tab && (sec.type === "excel" || sec.type === "todo")) secItems.push({ label: `💬 Share / CSV (${tab.name})`, action: () => showShareExportModal(sec, tab) });
+      if (secItems.length) {
+        secItems.push({ sep: true });
+        items.unshift(...secItems);
+      }
         }
         openContextMenu(e.currentTarget, items);
       };
@@ -3075,6 +3125,32 @@
       document.getElementById("hiddenAttachmentInput").onchange = (e) => { autoLockSuppressUntil = 0; handleFileUpload(Array.from(e.target.files || []), false); };
       document.getElementById("hiddenGalleryInput").onchange = (e) => { autoLockSuppressUntil = 0; handleFileUpload(Array.from(e.target.files || []), true); };
       document.getElementById("hiddenRestoreInput").onchange = (e) => { autoLockSuppressUntil = 0; handleLocalRestoreFile((e.target.files || [])[0]); };
+	   const handleAppSwitchHide = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAtTimestamp = Date.now();
+        flushPendingNoteSave();
+        finalizePendingUndoDelete();
+        if (isDirty) saveStateToStorage(appState, true);
+      }
+    };
+    const handleAppSwitchResume = () => {
+      if (!appState || !appState.pinHash || !isMainAppUnlocked) return;
+      if (!appState.settings || appState.settings.lockOnAppSwitch === false) return;
+      if (Date.now() < autoLockSuppressUntil) return;
+      if (hiddenAtTimestamp && (Date.now() - hiddenAtTimestamp) > 800) {
+        lockMainApp("Locked after switching app");
+      }
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") handleAppSwitchHide();
+      else handleAppSwitchResume();
+    });
+    window.addEventListener("pagehide", handleAppSwitchHide);
+    window.addEventListener("blur", () => {
+      if (Date.now() < autoLockSuppressUntil) return;
+      hiddenAtTimestamp = Date.now();
+    });
+    window.addEventListener("focus", handleAppSwitchResume);
       window.addEventListener("beforeunload", () => { flushPendingNoteSave(); finalizePendingUndoDelete(); if (isDirty) saveStateToStorage(appState, true); });
       window.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (lightboxState) closeLightbox(true); else closeModal(); } });
     }
