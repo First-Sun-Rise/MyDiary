@@ -2845,7 +2845,7 @@
           });
           driveRuntime.tokenClientId = clientId;
         }
-        driveRuntime.tokenClient.callback = (resp) => {
+        driveRuntime.tokenClient.callback = async (resp) => {
           if (resp && resp.error) { reject(new Error(resp.error_description || resp.error)); return; }
           if (!resp || !resp.access_token) { reject(new Error("No access token received.")); return; }
           driveRuntime.token = resp.access_token;
@@ -3077,7 +3077,7 @@
     }
 
     function initApp() {
-      loadDriveMeta(); appState = loadStateFromStorage(); applyTheme(); bindGlobalShellEvents();
+      loadDriveMeta(); appState = loadStateFromStorage(); applyTheme(); bindGlobalShellEvents(); injectPwaManifest();
       isHomeView = (appState.settings.startupView || "home") === "home";
       if (!appState.pinHash && appState.pinSetupPrompted) isMainAppUnlocked = true;
       renderAll(); resetIdleTimer();
