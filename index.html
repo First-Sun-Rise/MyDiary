@@ -3,6 +3,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#4f46e5">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="My Diary">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%234f46e5'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='96'%3E%F0%9F%93%93%3C/text%3E%3C/svg%3E">
+
   <title>My Diary — Personal Offline Workspace</title>
   <style>
     :root {
@@ -732,7 +738,7 @@
   <script>
     "use strict";
 
-    const DEFAULT_GOOGLE_CLIENT_ID = "";
+    const DEFAULT_GOOGLE_CLIENT_ID = "348980813637-vr45o27elbgh20tciith148ipr758e98.apps.googleusercontent.com";
     const STORAGE_KEY = "personal_offline_workspace_v1";
     const ATTACHMENT_DB_NAME = "personal_offline_attachments_v1";
     const ATTACHMENT_STORE = "attachments";
@@ -2812,7 +2818,134 @@
     function loadDriveMeta() { try { const r = localStorage.getItem(DRIVE_META_KEY); if (r) driveMeta = Object.assign({}, driveMeta, JSON.parse(r)); } catch (e) {} }
     function saveDriveMeta() { try { localStorage.setItem(DRIVE_META_KEY, JSON.stringify(driveMeta)); } catch (e) {} }
     function isDriveTokenValid() { return !!(driveRuntime.token && Date.now() < driveRuntime.tokenExpiresAt - 20000); }
-    function scheduleDriveAutoPush() {}
+    function loadGisScript() {
+      if (window.google && window.google.accounts && window.google.accounts.oauth2) return Promise.resolve();
+      if (gisLoadPromise) return gisLoadPromise;
+      gisLoadPromise = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://accounts.google.com/gsi/client";
+        s.async = true; s.defer = true;
+        s.onload = () => resolve();
+        s.onerror = () => { gisLoadPromise = null; reject(new Error("Could not load Google Sign-In script. Check internet connection.")); };
+        document.head.appendChild(s);
+      });
+      return gisLoadPromise;
+    }
+    async function ensureDriveToken(interactive) {
+      if (isDriveTokenValid()) return driveRuntime.token;
+      const clientId = String(driveMeta.clientId || DEFAULT_GOOGLE_CLIENT_ID || "").trim();
+      if (!clientId) throw new Error("Please enter your Google OAuth Client ID first.");
+      await loadGisScript();
+      return new Promise((resolve, reject) => {
+        if (!driveRuntime.tokenClient || driveRuntime.tokenClientId !== clientId) {
+          driveRuntime.tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: DRIVE_SCOPE,
+            callback: () => {}
+          });
+          driveRuntime.tokenClientId = clientId;
+        }
+        driveRuntime.tokenClient.callback = (resp) => {
+          if (resp && resp.error) { reject(new Error(resp.error_description || resp.error)); return; }
+          if (!resp || !resp.access_token) { reject(new Error("No access token received.")); return; }
+          driveRuntime.token = resp.access_token;
+          driveRuntime.tokenExpiresAt = Date.now() + ((Number(resp.expires_in) || 3500) * 1000);
+          driveRuntime.statusText = "Connected";
+          driveRuntime.statusError = "";
+          resolve(driveRuntime.token);
+        };
+        driveRuntime.tokenClient.requestAccessToken({ prompt: interactive ? "consent" : "" });
+      });
+    }
+    async function driveApiFetch(url, opts) {
+      const token = await ensureDriveToken(false);
+      const res = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: `Bearer ${token}` }, (opts && opts.headers) || {}) }));
+      if (!res.ok) { const t = await res.text(); throw new Error(`Drive API error (${res.status}): ${t.slice(0, 140)}`); }
+      return res;
+    }
+    async function ensureDriveFolderAndFile() {
+      if (!driveMeta.folderId) {
+        const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+        const listRes = await (await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`)).json();
+        if (listRes.files && listRes.files[0]) driveMeta.folderId = listRes.files[0].id;
+        else {
+          const createRes = await (await driveApiFetch("https://www.googleapis.com/drive/v3/files", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" })
+          })).json();
+          driveMeta.folderId = createRes.id;
+        }
+        saveDriveMeta();
+      }
+      if (!driveMeta.syncFileId) {
+        const q = encodeURIComponent(`name='${DRIVE_SYNC_FILENAME}' and '${driveMeta.folderId}' in parents and trashed=false`);
+        const listRes = await (await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`)).json();
+        if (listRes.files && listRes.files[0]) { driveMeta.syncFileId = listRes.files[0].id; saveDriveMeta(); }
+      }
+    }
+    async function pushBackupToDrive(interactive) {
+      if (driveRuntime.syncing) return;
+      driveRuntime.syncing = true;
+      try {
+        flushPendingNoteSave();
+        await ensureDriveToken(!!interactive);
+        await ensureDriveFolderAndFile();
+        const attachments = await getAllAttachmentsMap();
+        const payload = JSON.stringify({ format: "my_diary_backup_v1", exportedAt: new Date().toISOString(), state: appState, attachments });
+        const boundary = "mydiary_boundary_" + Date.now();
+        const meta = driveMeta.syncFileId
+          ? { name: DRIVE_SYNC_FILENAME, mimeType: "application/json" }
+          : { name: DRIVE_SYNC_FILENAME, parents: [driveMeta.folderId], mimeType: "application/json" };
+        const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
+        const url = driveMeta.syncFileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${driveMeta.syncFileId}?uploadType=multipart`
+          : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+        const method = driveMeta.syncFileId ? "PATCH" : "POST";
+        const res = await (await driveApiFetch(url, { method, headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body })).json();
+        if (res && res.id) driveMeta.syncFileId = res.id;
+        driveMeta.lastSyncedAt = new Date().toISOString();
+        appState.lastBackupAt = driveMeta.lastSyncedAt;
+        saveDriveMeta();
+        saveStateToStorage(appState, true, { skipMeta: true });
+        refreshBackupStrips();
+        showToast("Google Drive backup saved ✓");
+      } catch (e) {
+        driveRuntime.statusError = e.message || String(e);
+        showToast("Drive backup failed: " + driveRuntime.statusError);
+      } finally {
+        driveRuntime.syncing = false;
+      }
+    }
+    async function pullBackupFromDrive() {
+      if (driveRuntime.pulling) return;
+      driveRuntime.pulling = true;
+      try {
+        await ensureDriveToken(true);
+        await ensureDriveFolderAndFile();
+        if (!driveMeta.syncFileId) throw new Error("No backup file found in Google Drive yet.");
+        const raw = await (await driveApiFetch(`https://www.googleapis.com/drive/v3/files/${driveMeta.syncFileId}?alt=media`)).text();
+        const parsed = JSON.parse(raw);
+        const rawState = parsed.state || (parsed.sections ? parsed : null);
+        if (!rawState) throw new Error("Invalid backup file on Drive.");
+        await replaceAllAttachmentsMap(parsed.attachments || {});
+        appState = normalizeState(rawState);
+        isMainAppUnlocked = true;
+        saveStateToStorage(appState, true);
+        closeModal();
+        renderAll();
+        showToast("Restored from Google Drive ✓");
+      } catch (e) {
+        showToast("Drive restore failed: " + (e.message || e));
+      } finally {
+        driveRuntime.pulling = false;
+      }
+    }
+    function scheduleDriveAutoPush() {
+      clearTimeout(driveRuntime.autoPushTimer);
+      if (!driveMeta.autoSync || !isDriveTokenValid()) return;
+      driveRuntime.autoPushTimer = setTimeout(() => pushBackupToDrive(false), AUTO_SYNC_DELAY_MS);
+    }
     function triggerLocalJsonRestore() { pauseAutoLock(60000); const i = document.getElementById("hiddenRestoreInput"); i.value = ""; i.click(); }
     async function handleLocalRestoreFile(file) { if (!file) return; try { const parsed = JSON.parse(await file.text()); const rawState = parsed.state || (parsed.sections ? parsed : null); if (!rawState) throw new Error("Invalid backup."); await replaceAllAttachmentsMap(parsed.attachments || {}); appState = normalizeState(rawState); isMainAppUnlocked = true; saveStateToStorage(appState, true); closeModal(); renderAll(); showToast("Backup restored ✓"); } catch (e) { showToast("Restore failed: " + e.message); } }
     async function downloadLocalJsonBackup() {
@@ -2822,9 +2955,56 @@
       appState.lastBackupAt = new Date().toISOString(); saveStateToStorage(appState, true, { skipMeta: true }); refreshBackupStrips(); showToast("Backup downloaded ✓");
     }
     function showBackupModal() {
-      openModal({ title: "💾 Backup & Restore", bodyHtml: `<div class="backup-status-strip lvl-${getBackupAgeInfo().level}" style="cursor:default;">${buildBackupStripInnerHtml()}</div><button class="btn btn-primary btn-block" id="btnDlJson" style="margin-bottom:8px;">⬇️ Download Backup (.json + Photos)</button><button class="btn btn-block" id="btnRsJson">📁 Restore From Backup (.json)</button>`,
-        onMount: () => { document.getElementById("btnDlJson").onclick = () => downloadLocalJsonBackup(); document.getElementById("btnRsJson").onclick = () => triggerLocalJsonRestore(); } });
+      const connected = isDriveTokenValid();
+      openModal({
+        title: "💾 Backup & Google Drive Sync",
+        bodyHtml: `
+          <div class="backup-status-strip lvl-${getBackupAgeInfo().level}" style="cursor:default;">${buildBackupStripInnerHtml()}</div>
+          <div class="drive-box">
+            <div class="small fw-800" style="margin-bottom:6px;">☁️ Google Drive Sync</div>
+            <div class="row-wrap" style="gap:6px;margin-bottom:8px;">
+              <button type="button" class="btn btn-soft btn-sm" id="btnDriveConnect">${connected ? "Connected ✓ (Reconnect)" : "Connect Google Drive"}</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnDrivePush">⬆️ Backup Now</button>
+              <button type="button" class="btn btn-sm" id="btnDrivePull">⬇️ Restore</button>
+            </div>
+            <label class="row-flex tiny fw-600" style="cursor:pointer;">
+              <input type="checkbox" id="driveAutoSyncChk" ${driveMeta.autoSync ? "checked" : ""} style="accent-color:var(--accent);" /> Auto-sync when connected
+            </label>
+          </div>
+          <button class="btn btn-primary btn-block" id="btnDlJson" style="margin-bottom:8px;">⬇️ Download Backup (.json + Photos)</button>
+          <button class="btn btn-block" id="btnRsJson">📁 Restore From Backup (.json)</button>
+        `,
+        onMount: () => {
+
+          document.getElementById("driveAutoSyncChk").onchange = (e) => { driveMeta.autoSync = e.target.checked; saveDriveMeta(); };
+          document.getElementById("btnDriveConnect").onclick = async () => { try { await ensureDriveToken(true); refreshBackupStrips(); showBackupModal(); showToast("Google Drive connected ✓"); } catch (e) { showToast(e.message || "Connect failed"); } };
+          document.getElementById("btnDrivePush").onclick = () => { pushBackupToDrive(true); };
+          document.getElementById("btnDrivePull").onclick = () => { pullBackupFromDrive(); };
+          document.getElementById("btnDlJson").onclick = () => downloadLocalJsonBackup();
+          document.getElementById("btnRsJson").onclick = () => triggerLocalJsonRestore();
+        }
+      });
     }
+    function injectPwaManifest() {
+      try {
+        const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%234f46e5'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='96'%3E%F0%9F%93%93%3C/text%3E%3C/svg%3E";
+        const manifest = {
+          name: (appState && appState.appName) || "My Diary",
+          short_name: (appState && appState.appName) || "My Diary",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#f3f5fa",
+          theme_color: "#4f46e5",
+          icons: [{ src: iconSvg, sizes: "192x192", type: "image/svg+xml" }, { src: iconSvg, sizes: "512x512", type: "image/svg+xml" }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (e) {}
+    }
+
 
     function bindGlobalShellEvents() {
       document.getElementById("btnToggleMenu").onclick = () => { if (window.innerWidth <= 820) { document.getElementById("sidebar").classList.toggle("open"); document.getElementById("sidebarBackdrop").classList.toggle("open"); } else { appState.settings.sidebarCollapsed = !appState.settings.sidebarCollapsed; saveStateToStorage(appState, true, { skipMeta: true }); renderAll(); } };
